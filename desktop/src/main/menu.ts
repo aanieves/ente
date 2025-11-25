@@ -7,6 +7,7 @@ import {
 } from "electron";
 import { allowWindowClose } from "../main";
 import { forceCheckForAppUpdates } from "./services/app-update";
+import { scanQRCodeFromScreenshot } from "./services/qr";
 import { setShouldHideDockIcon, shouldHideDockIcon } from "./services/store";
 
 /** Create and return the entries in the app's main menu bar */
@@ -19,6 +20,9 @@ export const createApplicationMenu = (mainWindow: BrowserWindow) => {
 
     const macOSOnly = (options: MenuItemConstructorOptions[]) =>
         process.platform == "darwin" ? options : [];
+
+    const windowsOnly = (options: MenuItemConstructorOptions[]) =>
+        process.platform == "win32" ? options : [];
 
     const handleCheckForUpdates = () => forceCheckForAppUpdates(mainWindow);
 
@@ -109,7 +113,19 @@ export const createApplicationMenu = (mainWindow: BrowserWindow) => {
                 ]),
             ],
         },
-        { label: "Help", submenu: [{ label: "Ente Help", click: handleHelp }] },
+        {
+            label: "Help",
+            submenu: [
+                { label: "Ente Help", click: handleHelp },
+                ...windowsOnly([
+                    { type: "separator" },
+                    {
+                        label: "Scan QR from Screenshot",
+                        click: () => void scanQRCodeFromScreenshot(mainWindow),
+                    },
+                ]),
+            ],
+        },
     ]);
 };
 
