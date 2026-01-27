@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import "package:ente_pure_utils/ente_pure_utils.dart";
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -16,7 +17,6 @@ import 'package:photos/events/backup_folders_updated_event.dart';
 import 'package:photos/events/local_photos_updated_event.dart';
 import "package:photos/events/permission_granted_event.dart";
 import 'package:photos/events/sync_status_update_event.dart';
-import 'package:photos/extensions/stop_watch.dart';
 import 'package:photos/models/file/file.dart';
 import "package:photos/models/ignored_file.dart";
 import "package:photos/service_locator.dart";
@@ -25,7 +25,6 @@ import "package:photos/services/ignored_files_service.dart";
 import "package:photos/services/sync/import/diff.dart";
 import "package:photos/services/sync/import/local_assets.dart";
 import "package:photos/services/sync/import/model.dart";
-import "package:photos/utils/standalone/debouncer.dart";
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:tuple/tuple.dart';
@@ -129,6 +128,9 @@ class LocalSyncService {
       }
       if (!hasCompletedFirstImport()) {
         await _prefs.setBool(kHasCompletedFirstImportKey, true);
+        if (backupPreferenceService.hasSkippedOnboardingPermission) {
+          await backupPreferenceService.setOnboardingPermissionSkipped(false);
+        }
         await _refreshDeviceFolderCountAndCover(isFirstSync: true);
         _logger.info("first gallery import finished");
         Bus.instance
@@ -150,7 +152,7 @@ class LocalSyncService {
         await getDeviceFolderWithCountAndCoverID();
     final bool hasUpdated = await _db.updateDeviceCoverWithCount(
       result,
-      shouldBackup: Configuration.instance.hasSelectedAllFoldersForBackup(),
+      shouldBackup: backupPreferenceService.hasSelectedAllFoldersForBackup,
     );
     // do not fire UI update event during first sync. Otherwise the next screen
     // to shop the backup folder is skipped
@@ -220,6 +222,7 @@ class LocalSyncService {
         ),
       );
     }
+
     _logger.info("syncAll took ${stopwatch.elapsed.inMilliseconds}ms ");
     return hasUnsyncedFiles;
   }
@@ -253,6 +256,17 @@ class LocalSyncService {
     return _prefs.getBool(kHasCompletedFirstImportKey) ?? false;
   }
 
+  /// Treat the first import as "done" when flag-driven flows intentionally
+  /// bypass it (e.g., onboarding skipped or only-new backup). Falls back to the
+  /// stored completion value otherwise.
+  bool hasCompletedFirstImportOrBypassed() {
+    if (hasCompletedFirstImport()) {
+      return true;
+    }
+    return backupPreferenceService.hasSkippedOnboardingPermission ||
+        backupPreferenceService.isOnlyNewBackupEnabled;
+  }
+
   // Warning: resetLocalSync should only be used for testing imported related
   // changes
   Future<void> resetLocalSync() async {
@@ -283,7 +297,7 @@ class LocalSyncService {
       await FilesDB.instance.insertLocalAssets(
         result.item1,
         shouldAutoBackup:
-            Configuration.instance.hasSelectedAllFoldersForBackup(),
+            backupPreferenceService.hasSelectedAllFoldersForBackup,
       );
 
       _logger.info(
@@ -303,16 +317,17 @@ class LocalSyncService {
         conflictAlgorithm: SqliteAsyncConflictAlgorithm.ignore,
       );
       _logger.info('Inserted ${files.length} out of ${allFiles.length} files');
-      _checkAndFireLocalAssetUpdateEvent(allFiles, files.isNotEmpty);
+      _checkAndFireLocalAssetUpdateEvent(allFiles, files);
     }
     await _prefs.setInt(kDbUpdationTimeKey, toTime);
   }
 
   void _checkAndFireLocalAssetUpdateEvent(
     List<EnteFile> allFiles,
-    bool discoveredNewFiles,
+    List<EnteFile> newlyInsertedFiles,
   ) {
     if (allFiles.isEmpty) return;
+    final bool discoveredNewFiles = newlyInsertedFiles.isNotEmpty;
     if (!discoveredNewFiles) {
       allFiles.removeWhere(
         (file) =>
@@ -323,8 +338,24 @@ class LocalSyncService {
         return;
       }
     }
+
+    // Check if any NEWLY INSERTED files were created in the last 7 days
+    bool hasRecentNewLocalDiscovery = false;
+    if (discoveredNewFiles) {
+      final sevenDaysAgo = DateTime.now()
+          .subtract(const Duration(days: 7))
+          .microsecondsSinceEpoch;
+      hasRecentNewLocalDiscovery = newlyInsertedFiles.any(
+        (file) => (file.creationTime ?? 0) > sevenDaysAgo,
+      );
+    }
+
     Bus.instance.fire(
-      LocalPhotosUpdatedEvent(allFiles, source: "loadedPhoto"),
+      LocalPhotosUpdatedEvent(
+        allFiles,
+        source: "loadedPhoto",
+        hasRecentNewLocalDiscovery: hasRecentNewLocalDiscovery,
+      ),
     );
   }
 

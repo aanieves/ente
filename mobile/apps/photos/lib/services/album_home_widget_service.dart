@@ -4,6 +4,7 @@ import "dart:math";
 
 import "package:collection/collection.dart";
 import 'package:crypto/crypto.dart';
+import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:logging/logging.dart';
@@ -18,7 +19,6 @@ import 'package:photos/services/home_widget_service.dart';
 import 'package:photos/services/sync/local_sync_service.dart';
 import "package:photos/ui/viewer/file/detail_page.dart";
 import 'package:photos/ui/viewer/gallery/collection_page.dart';
-import 'package:photos/utils/navigation_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AlbumHomeWidgetService {
@@ -230,7 +230,7 @@ class AlbumHomeWidgetService {
   Future<bool> _hasAnyBlockers([bool isBg = false]) async {
     // Check if first import is completed
     final hasCompletedFirstImport =
-        LocalSyncService.instance.hasCompletedFirstImport();
+        LocalSyncService.instance.hasCompletedFirstImportOrBypassed();
     if (!hasCompletedFirstImport) {
       return true;
     }

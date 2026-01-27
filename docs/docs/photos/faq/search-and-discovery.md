@@ -81,7 +81,7 @@ Learn more about [Map and location](/photos/features/search-and-discovery/map-an
 **From a photo:**
 
 1. Open a photo
-2. Click Info (i)
+2. Tap the overflow menu (⋮) and select **Info**
 3. Select "Add Location"
 4. Enter the location name and define a radius
 
@@ -253,6 +253,17 @@ Yes! Once the app has grouped faces:
 
 You can then search for photos by person name.
 
+### How can I help improve face recognition? {#improve-face-recognition}
+
+You can help improve face grouping by reviewing and confirming suggestions:
+
+1. Open the People section
+2. Tap on a person grouping (make sure it's assigned a name)
+3. Tap "Review suggestions" from the top right menu
+4. Confirm or reject the suggested faces
+
+This helps the app learn and improve grouping accuracy for the specific person over time.
+
 ## Magic Search
 
 ### What is magic search? {#what-is-magic-search}
@@ -294,7 +305,7 @@ Yes! Descriptions (captions) you add to photos are searchable, making it easier 
 **To add a description:**
 
 1. Open the photo
-2. Tap the info button (i)
+2. Tap the overflow menu (⋮) and select **Info**
 3. Enter your description
 4. Save
 

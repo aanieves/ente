@@ -1,7 +1,7 @@
 name: "Lint (auth)"
 
 on:
-    # Run on every pull request (open or push to it) that changes auth/
+    # Run on every pull request (open or push to it) that changes auth app
     pull_request:
         paths:
             - "mobile/apps/auth/**"
@@ -14,7 +14,7 @@ permissions:
     contents: read
 
 jobs:
-    lint:
+    auth-lint:
         runs-on: ubuntu-latest
         defaults:
             run:
@@ -67,6 +67,10 @@ jobs:
                   channel: "stable"
                   flutter-version: ${{ env.FLUTTER_VERSION  }}
                   cache: true
+
+            - name: Generate strings localizations
+              run: flutter gen-l10n
+              working-directory: mobile/packages/strings
 
             - run: flutter pub get
 

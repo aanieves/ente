@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:flutter/foundation.dart" show kDebugMode;
 import 'package:flutter/material.dart';
 import "package:flutter_spinkit/flutter_spinkit.dart" show SpinKitFadingCircle;
@@ -26,8 +27,6 @@ import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 import "package:photos/utils/delete_file_util.dart";
 import "package:photos/utils/dialog_util.dart";
-import "package:photos/utils/navigation_util.dart";
-import "package:photos/utils/standalone/data.dart";
 import 'package:rive/rive.dart' as rive;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -1036,8 +1035,7 @@ class _SimilarImagesPageState extends State<SimilarImagesPage>
       if (groupAtIndexSurvives(topIndex)) {
         anchorGroup = beforeFiltered[topIndex!];
       } else {
-        final visiblePositions = _itemPositionsListener
-            .itemPositions.value
+        final visiblePositions = _itemPositionsListener.itemPositions.value
             .where(
               (p) => p.index >= 0 && p.index < beforeFiltered.length,
             )
@@ -1315,7 +1313,7 @@ class _LoadingScreenState extends State<_LoadingScreen> {
     super.initState();
     _analysisAnimationLoader = rive.FileLoader.fromAsset(
       'assets/ducky_analyze_files.riv',
-      riveFactory: rive.Factory.rive,
+      riveFactory: rive.Factory.flutter,
     );
     _startTextCycling();
   }

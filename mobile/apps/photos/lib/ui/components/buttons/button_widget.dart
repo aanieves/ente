@@ -1,3 +1,4 @@
+import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import "package:photos/models/button_result.dart";
@@ -10,7 +11,6 @@ import 'package:photos/ui/common/loading_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
 import 'package:photos/ui/components/models/custom_button_style.dart';
 import "package:photos/utils/dialog_util.dart";
-import 'package:photos/utils/standalone/debouncer.dart';
 
 enum ButtonSize {
   small,
@@ -505,7 +505,7 @@ class _ButtonChildWidgetState extends State<ButtonChildWidget> {
   }) {
     if (mounted) {
       if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop(ButtonResult(widget.buttonAction, exception));
+        Navigator.of(context).pop(ButtonResult(buttonAction, exception));
       } else if (exception != null) {
         //This is to show the execution was unsuccessful if the dialog is manually
         //closed before the execution completes.

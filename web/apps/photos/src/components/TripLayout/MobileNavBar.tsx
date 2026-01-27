@@ -3,25 +3,50 @@ import CheckIcon from "@mui/icons-material/Check";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import ShareIcon from "@mui/icons-material/Share";
 import { Box, Button, IconButton, styled } from "@mui/material";
+import { FeedIcon } from "components/Collections/CollectionHeader";
 import { EnteLogo } from "ente-base/components/EnteLogo";
+import { useIsTouchscreen } from "ente-base/components/utils/hooks";
+import type { PublicAlbumsCredentials } from "ente-base/http";
+import type { Collection } from "ente-media/collection";
 import { Notification } from "ente-new/photos/components/Notification";
+import { useJoinAlbum } from "hooks/useJoinAlbum";
 import { t } from "i18next";
 import { useState } from "react";
+import { getEnteURL } from "utils/public-album";
 
 interface MobileNavBarProps {
     onAddPhotos?: () => void;
     downloadAllFiles: () => void;
     enableDownload?: boolean;
+    onShowFeed?: () => void;
     collectionTitle?: string;
+    publicCollection?: Collection;
+    accessToken?: string;
+    collectionKey?: string;
+    credentials?: React.RefObject<PublicAlbumsCredentials | undefined>;
 }
 
 export const MobileNavBar: React.FC<MobileNavBarProps> = ({
     onAddPhotos,
     downloadAllFiles,
     enableDownload,
+    onShowFeed,
     collectionTitle,
+    publicCollection,
+    accessToken,
+    collectionKey,
+    credentials,
 }) => {
     const [showCopiedMessage, setShowCopiedMessage] = useState(false);
+    const isTouchscreen = useIsTouchscreen();
+
+    const enableJoin = publicCollection?.publicURLs[0]?.enableJoin;
+    const { handleJoinAlbum } = useJoinAlbum({
+        publicCollection,
+        accessToken,
+        collectionKey,
+        credentials,
+    });
 
     const handleShare = async () => {
         if (typeof window !== "undefined") {
@@ -44,12 +69,6 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({
         }
     };
 
-    const handleSignUp = () => {
-        if (typeof window !== "undefined") {
-            window.open("https://ente.io", "_blank", "noopener");
-        }
-    };
-
     return (
         <>
             <MobileNavContainer>
@@ -61,6 +80,23 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({
                     <MobileNavButton onClick={handleShare}>
                         <ShareIcon sx={{ fontSize: "15px" }} />
                     </MobileNavButton>
+
+                    {onShowFeed && (
+                        <MobileNavButton onClick={onShowFeed}>
+                            <Box
+                                sx={{
+                                    width: 16,
+                                    height: 16,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    "& svg": { width: "100%", height: "100%" },
+                                }}
+                            >
+                                <FeedIcon />
+                            </Box>
+                        </MobileNavButton>
+                    )}
 
                     {onAddPhotos && (
                         <MobileNavButton onClick={onAddPhotos}>
@@ -78,8 +114,19 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({
                         </MobileNavButton>
                     )}
 
-                    <MobileSignUpButton onClick={handleSignUp}>
-                        {t("install")}
+                    <MobileSignUpButton
+                        onClick={
+                            enableJoin
+                                ? handleJoinAlbum
+                                : () =>
+                                      window.open(
+                                          getEnteURL(isTouchscreen),
+                                          "_blank",
+                                          "noopener",
+                                      )
+                        }
+                    >
+                        {enableJoin ? t("join_album") : t("get_ente")}
                     </MobileSignUpButton>
                 </ButtonGroup>
             </MobileNavContainer>

@@ -38,9 +38,11 @@ import "package:photos/utils/file_util.dart";
 
 class FileDetailsWidget extends StatefulWidget {
   final EnteFile file;
+  final ScrollController? scrollController;
 
   const FileDetailsWidget(
     this.file, {
+    this.scrollController,
     super.key,
   });
 
@@ -150,13 +152,14 @@ class _FileDetailsWidgetState extends State<FileDetailsWidget> {
     //Make sure the bottom most tile is always the same one, that is it should
     //not be rendered only if a condition is met.
     final fileDetailsTiles = <Widget>[];
+    final bool canEditCaption = isFileOwner && !file.isTrash;
     fileDetailsTiles.add(
       !widget.file.isUploaded ||
-              (!isFileOwner && (widget.file.caption?.isEmpty ?? true))
+              (!canEditCaption && (widget.file.caption?.isEmpty ?? true))
           ? const SizedBox(height: 16)
           : Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 24),
-              child: isFileOwner
+              child: canEditCaption
                   ? FileCaptionWidget(file: widget.file)
                   : FileCaptionReadyOnly(caption: widget.file.caption!),
             ),
@@ -310,7 +313,9 @@ class _FileDetailsWidgetState extends State<FileDetailsWidget> {
         ],
       );
     }
-    fileDetailsTiles.add(AlbumsItemWidget(file, _currentUserID));
+    if (!file.isTrash) {
+      fileDetailsTiles.add(AlbumsItemWidget(file, _currentUserID));
+    }
 
     return SafeArea(
       top: false,
@@ -321,6 +326,7 @@ class _FileDetailsWidgetState extends State<FileDetailsWidget> {
         child: Padding(
           padding: const EdgeInsets.all(8.0),
           child: CustomScrollView(
+            controller: widget.scrollController,
             physics: const ClampingScrollPhysics(),
             shrinkWrap: true,
             slivers: <Widget>[
@@ -410,10 +416,49 @@ class _FileDetailsWidgetState extends State<FileDetailsWidget> {
     }
 
     if (exif["EXIF ExposureTime"] != null) {
-      _exifData["exposureTime"] = exif["EXIF ExposureTime"].toString();
+      _exifData["exposureTime"] =
+          _formatExposureTime(exif["EXIF ExposureTime"]!);
     }
     if (exif["EXIF ISOSpeedRatings"] != null) {
       _exifData['ISO'] = exif["EXIF ISOSpeedRatings"].toString();
+    }
+  }
+
+  /// Formats exposure time from EXIF data into a human-readable string.
+  ///
+  /// For shutter speeds >= 1 second, displays as decimal with 's' suffix (e.g., "1.3s")
+  /// For shutter speeds < 1 second, displays as a fraction (e.g., "1/100")
+  String _formatExposureTime(IfdTag exposureTimeTag) {
+    final values = exposureTimeTag.values.toList();
+    if (values.isEmpty) {
+      return exposureTimeTag.toString();
+    }
+
+    final value = values[0];
+    if (value is! Ratio) {
+      return exposureTimeTag.toString();
+    }
+
+    final numerator = value.numerator;
+    final denominator = value.denominator;
+
+    if (denominator == 0) {
+      return exposureTimeTag.toString();
+    }
+
+    final double seconds = numerator / denominator;
+
+    if (seconds >= 1) {
+      // For exposures >= 1 second, show as decimal seconds
+      if (seconds == seconds.roundToDouble()) {
+        return "${seconds.toInt()}s";
+      }
+      return "${seconds.toStringAsFixed(1)}s";
+    } else {
+      // For exposures < 1 second, always convert to 1/x format
+      // e.g., 529/200000 → 1/378
+      final reciprocal = (1 / seconds).round();
+      return "1/$reciprocal";
     }
   }
 }

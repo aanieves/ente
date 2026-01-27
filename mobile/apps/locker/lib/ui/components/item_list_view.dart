@@ -1,21 +1,19 @@
-import 'package:ente_ui/theme/ente_theme.dart';
-import "package:ente_utils/ente_utils.dart";
-import 'package:flutter/material.dart';
+import 'package:ente_pure_utils/ente_pure_utils.dart';
+import "package:ente_ui/theme/ente_theme.dart";
+import "package:ente_ui/utils/toast_util.dart";
+import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:locker/extensions/collection_extension.dart";
-import 'package:locker/l10n/l10n.dart';
+import "package:locker/l10n/l10n.dart";
 import 'package:locker/models/file_type.dart';
-import 'package:locker/models/item_view_type.dart';
 import 'package:locker/models/selected_collections.dart';
 import 'package:locker/models/selected_files.dart';
 import 'package:locker/services/collections/models/collection.dart';
 import 'package:locker/services/files/sync/models/file.dart';
 import 'package:locker/services/info_file_service.dart';
 import "package:locker/ui/components/collection_list_widget.dart";
-import "package:locker/ui/components/collection_row_widget.dart";
 import "package:locker/ui/components/empty_state_widget.dart";
 import "package:locker/ui/components/file_list_widget.dart";
-import "package:locker/ui/components/file_row_widget.dart";
 import 'package:locker/ui/pages/collection_page.dart';
 import 'package:locker/utils/collection_sort_util.dart';
 
@@ -40,27 +38,27 @@ class OverflowMenuAction {
 }
 
 class ItemListView extends StatefulWidget {
+  static const double _selectionOverlayPadding = 200.0;
+
   final List<EnteFile> files;
   final List<Collection> collections;
   final Widget? emptyStateWidget;
-  final List<OverflowMenuAction>? fileOverflowActions;
-  final List<OverflowMenuAction>? collectionOverflowActions;
   final SelectedCollections? selectedCollections;
   final SelectedFiles? selectedFiles;
-  final ItemViewType viewType;
   final ScrollPhysics? physics;
+  final ScrollController? scrollController;
+  final bool selectionEnabled;
 
   const ItemListView({
     super.key,
     this.files = const [],
     this.collections = const [],
     this.emptyStateWidget,
-    this.fileOverflowActions,
-    this.collectionOverflowActions,
     this.selectedCollections,
     this.selectedFiles,
-    this.viewType = ItemViewType.listView,
     this.physics = const NeverScrollableScrollPhysics(),
+    this.scrollController,
+    this.selectionEnabled = true,
   });
 
   @override
@@ -100,13 +98,15 @@ class _ItemListViewState extends State<ItemListView> {
   }
 
   void _toggleCollectionSelection(Collection collection) {
-    // TODO(aman): Re-enable collection multi-select when bulk actions return.
-    return;
     HapticFeedback.lightImpact();
     widget.selectedCollections!.toggleSelection(collection);
   }
 
   void _toggleFileSelection(EnteFile file) {
+    if (!widget.selectionEnabled) {
+      showToast(context, "Multi-select for shared files coming soon");
+      return;
+    }
     HapticFeedback.lightImpact();
     widget.selectedFiles!.toggleSelection(file);
   }
@@ -121,31 +121,23 @@ class _ItemListViewState extends State<ItemListView> {
       return _buildDefaultEmptyState(context);
     }
 
-    return widget.viewType == ItemViewType.gridView
-        ? _buildGridView()
-        : _buildListView();
+    final hasFileSelection =
+        widget.selectedFiles != null && widget.selectionEnabled;
+    final hasCollectionSelection = widget.selectedCollections != null;
+    final bottomPadding = (hasFileSelection || hasCollectionSelection)
+        ? ItemListView._selectionOverlayPadding
+        : 0.0;
+
+    return _buildListView(bottomPadding: bottomPadding);
   }
 
-  Widget _buildListView() {
+  Widget _buildListView({double bottomPadding = 0}) {
     return ListView.separated(
+      controller: widget.scrollController,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
       shrinkWrap: true,
       physics: widget.physics,
-      itemCount: _sortedItems.length,
-      itemBuilder: (context, index) => _buildItem(index),
-    );
-  }
-
-  Widget _buildGridView() {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: widget.physics,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 1.45,
-      ),
+      padding: EdgeInsets.only(bottom: bottomPadding),
       itemCount: _sortedItems.length,
       itemBuilder: (context, index) => _buildItem(index),
     );
@@ -220,25 +212,13 @@ class _ItemListViewState extends State<ItemListView> {
     Function(Collection)? onTap,
     Function(Collection)? onLongPress,
   }) {
-    if (widget.viewType == ItemViewType.gridView) {
-      return CollectionRowWidget(
-        collection: collection,
-        overflowActions: widget.collectionOverflowActions,
-        isLastItem: isLastItem,
-        selectedCollections: widget.selectedCollections,
-        onTapCallback: onTap,
-        onLongPressCallback: onLongPress,
-      );
-    } else {
-      return CollectionListWidget(
-        collection: collection,
-        overflowActions: widget.collectionOverflowActions,
-        isLastItem: isLastItem,
-        selectedCollections: widget.selectedCollections,
-        onTapCallback: onTap,
-        onLongPressCallback: onLongPress,
-      );
-    }
+    return CollectionListWidget(
+      collection: collection,
+      isLastItem: isLastItem,
+      selectedCollections: widget.selectedCollections,
+      onTapCallback: onTap,
+      onLongPressCallback: onLongPress,
+    );
   }
 
   Widget _createFileWidget({
@@ -247,25 +227,13 @@ class _ItemListViewState extends State<ItemListView> {
     Function(EnteFile)? onTap,
     Function(EnteFile)? onLongPress,
   }) {
-    if (widget.viewType == ItemViewType.gridView) {
-      return FileRowWidget(
-        file: file,
-        overflowActions: widget.fileOverflowActions,
-        isLastItem: isLastItem,
-        selectedFiles: widget.selectedFiles,
-        onTapCallback: onTap,
-        onLongPressCallback: onLongPress,
-      );
-    } else {
-      return FileListWidget(
-        file: file,
-        overflowActions: widget.fileOverflowActions,
-        isLastItem: isLastItem,
-        selectedFiles: widget.selectedFiles,
-        onTapCallback: onTap,
-        onLongPressCallback: onLongPress,
-      );
-    }
+    return FileListWidget(
+      file: file,
+      isLastItem: isLastItem,
+      selectedFiles: widget.selectedFiles,
+      onTapCallback: onTap,
+      onLongPressCallback: onLongPress,
+    );
   }
 
   Widget _buildDefaultEmptyState(BuildContext context) {

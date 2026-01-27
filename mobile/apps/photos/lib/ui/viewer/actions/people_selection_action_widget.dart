@@ -1,19 +1,24 @@
+import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/people_changed_event.dart";
 import "package:photos/generated/l10n.dart";
+import "package:photos/l10n/l10n.dart";
 import "package:photos/models/ml/face/person.dart";
+import "package:photos/models/search/search_constants.dart";
 import "package:photos/models/selected_people.dart";
+import "package:photos/services/machine_learning/face_ml/face_filtering/face_filtering_constants.dart";
 import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedback.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
+import "package:photos/services/search_service.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/collections/collection_action_sheet.dart";
 import "package:photos/ui/components/bottom_action_bar/selection_action_button_widget.dart";
+import "package:photos/ui/viewer/people/merge_clusters_to_person_sheet.dart";
 import "package:photos/ui/viewer/people/person_cluster_suggestion.dart";
 import "package:photos/ui/viewer/people/save_or_edit_person.dart";
 import "package:photos/utils/dialog_util.dart";
-import "package:photos/utils/navigation_util.dart";
 
 class PeopleSelectionActionWidget extends StatefulWidget {
   final SelectedPeople selectedPeople;
@@ -58,6 +63,15 @@ class _PeopleSelectionActionWidgetState
         .toList();
   }
 
+  List<String> _getNamedSelectedPersonIds(
+    Iterable<String> personIds,
+    Map<String, PersonEntity> personMap,
+  ) {
+    return personIds
+        .where((id) => (personMap[id]?.data.name ?? "").isNotEmpty)
+        .toList();
+  }
+
   void _selectionChangedListener() {
     if (mounted) {
       setState(() {});
@@ -84,27 +98,58 @@ class _PeopleSelectionActionWidgetState
             selectedPersonIds.length == 1 && selectedClusterIds.isEmpty;
         final onlyPersonSelected =
             selectedPersonIds.isNotEmpty && selectedClusterIds.isEmpty;
-        final onePersonAndClusters =
-            selectedPersonIds.length == 1 && selectedClusterIds.isNotEmpty;
-        final anythingSelected =
-            selectedPersonIds.isNotEmpty || selectedClusterIds.isNotEmpty;
+        final bool namedPersonsSelected = selectedPersonIds.isNotEmpty &&
+            selectedPersonIds.every(
+              (id) => (personMap[id]?.data.name ?? "").isNotEmpty,
+            );
+        final bool showEditAction = onlyOnePerson;
+        final bool showReviewAction = onlyOnePerson;
+        final bool showMergeAction = selectedClusterIds.isNotEmpty;
+        final bool showResetAction = onlyOnePerson;
+        final bool showAutoAddAction = onlyPersonSelected;
         final bool showPinAction = onlyPersonSelected &&
-            selectedPersonIds.isNotEmpty &&
+            namedPersonsSelected &&
             selectedPersonIds.every(
               (id) => !(personMap[id]?.data.isPinned ?? false),
             );
         final bool showUnpinAction = onlyPersonSelected &&
-            selectedPersonIds.isNotEmpty &&
+            namedPersonsSelected &&
             selectedPersonIds.every(
               (id) => personMap[id]?.data.isPinned ?? false,
             );
+        final bool showHideFromMemoriesAction = onlyPersonSelected &&
+            namedPersonsSelected &&
+            selectedPersonIds.every(
+              (id) => !(personMap[id]?.data.hideFromMemories ?? false),
+            );
+        final bool showShowInMemoriesAction = onlyPersonSelected &&
+            namedPersonsSelected &&
+            selectedPersonIds.every(
+              (id) => personMap[id]?.data.hideFromMemories ?? false,
+            );
+        final bool showIgnoreAction =
+            selectedClusterIds.isNotEmpty && selectedPersonIds.isEmpty;
+        final bool hasVisibleAction = showEditAction ||
+            showReviewAction ||
+            showIgnoreAction ||
+            showMergeAction ||
+            showResetAction ||
+            showPinAction ||
+            showUnpinAction ||
+            showHideFromMemoriesAction ||
+            showShowInMemoriesAction ||
+            showAutoAddAction;
+
+        if (!hasVisibleAction) {
+          return const SizedBox.shrink();
+        }
 
         items.add(
           SelectionActionButton(
             labelText: AppLocalizations.of(context).edit,
             icon: Icons.edit_outlined,
             onTap: _onEditPerson,
-            shouldShow: onlyOnePerson,
+            shouldShow: showEditAction,
           ),
         );
         items.add(
@@ -112,7 +157,7 @@ class _PeopleSelectionActionWidgetState
             labelText: AppLocalizations.of(context).review,
             icon: Icons.search_outlined,
             onTap: _onReviewSuggestion,
-            shouldShow: onlyOnePerson,
+            shouldShow: showReviewAction,
           ),
         );
         items.add(
@@ -120,7 +165,7 @@ class _PeopleSelectionActionWidgetState
             labelText: AppLocalizations.of(context).ignore,
             icon: Icons.hide_image_outlined,
             onTap: _onIgnore,
-            shouldShow: anythingSelected,
+            shouldShow: showIgnoreAction,
           ),
         );
         items.add(
@@ -128,7 +173,7 @@ class _PeopleSelectionActionWidgetState
             labelText: AppLocalizations.of(context).merge,
             icon: Icons.merge_outlined,
             onTap: _onMerge,
-            shouldShow: onePersonAndClusters,
+            shouldShow: showMergeAction,
           ),
         );
         items.add(
@@ -136,7 +181,7 @@ class _PeopleSelectionActionWidgetState
             labelText: AppLocalizations.of(context).reset,
             icon: Icons.remove_outlined,
             onTap: _onResetPerson,
-            shouldShow: onlyOnePerson,
+            shouldShow: showResetAction,
           ),
         );
         items.add(
@@ -157,6 +202,22 @@ class _PeopleSelectionActionWidgetState
         );
         items.add(
           SelectionActionButton(
+            labelText: AppLocalizations.of(context).hideFromMemories,
+            icon: Icons.visibility_off_outlined,
+            onTap: () => _updateHideFromMemoriesState(true),
+            shouldShow: showHideFromMemoriesAction,
+          ),
+        );
+        items.add(
+          SelectionActionButton(
+            labelText: context.l10n.showInMemories,
+            icon: Icons.visibility_outlined,
+            onTap: () => _updateHideFromMemoriesState(false),
+            shouldShow: showShowInMemoriesAction,
+          ),
+        );
+        items.add(
+          SelectionActionButton(
             labelText: AppLocalizations.of(context).autoAddToAlbum,
             iconWidget: Image.asset(
               "assets/auto-add-people.png",
@@ -165,7 +226,7 @@ class _PeopleSelectionActionWidgetState
               color: EnteTheme.isDark(context) ? Colors.white : Colors.black,
             ),
             onTap: _autoAddToAlbum,
-            shouldShow: onlyPersonSelected,
+            shouldShow: showAutoAddAction,
           ),
         );
 
@@ -267,6 +328,28 @@ class _PeopleSelectionActionWidgetState
     }
   }
 
+  Future<void> _updateHideFromMemoriesState(bool shouldHide) async {
+    final selectedPersonIds = _getSelectedPersonIds();
+    if (selectedPersonIds.isEmpty) return;
+    try {
+      final personMap = await personEntitiesMapFuture;
+      for (final personID in selectedPersonIds) {
+        final person = personMap[personID];
+        if (person == null || person.data.name.isEmpty) continue;
+        if (person.data.hideFromMemories == shouldHide) continue;
+        await PersonService.instance.updateAttributes(
+          person.remoteID,
+          hideFromMemories: shouldHide,
+        );
+      }
+      Bus.instance.fire(PeopleChangedEvent());
+    } catch (e, s) {
+      _logger.severe('Failed to update hide from memories state', e, s);
+    } finally {
+      widget.selectedPeople.clearAll();
+    }
+  }
+
   Future<void> _onResetPerson() async {
     final selectedPersonIds = _getSelectedPersonIds();
     if (selectedPersonIds.length != 1) return;
@@ -332,31 +415,59 @@ class _PeopleSelectionActionWidgetState
   Future<void> _onMerge() async {
     final selectedPersonIds = _getSelectedPersonIds();
     final selectedClusterIds = _getSelectedClusterIds();
-    if (selectedPersonIds.length != 1 || selectedClusterIds.isEmpty) return;
+    if (selectedClusterIds.isEmpty) return;
 
-    await showChoiceDialog(
-      context,
-      title: AppLocalizations.of(context).areYouSureYouWantToMergeThem,
-      body: AppLocalizations.of(context)
-          .allUnnamedGroupsWillBeMergedIntoTheSelectedPerson,
-      firstButtonLabel: AppLocalizations.of(context).confirm,
-      firstButtonOnTap: () async {
-        try {
-          final personMap = await personEntitiesMapFuture;
-          final personID = selectedPersonIds.first;
-          final person = personMap[personID];
-          if (person == null) return;
-          for (final clusterID in selectedClusterIds) {
-            await ClusterFeedbackService.instance.addClusterToExistingPerson(
-              clusterID: clusterID,
-              person: person,
-            );
-          }
-          widget.selectedPeople.clearAll();
-        } catch (e, s) {
-          _logger.severe('Merging clusters failed', e, s);
+    final personMap = await personEntitiesMapFuture;
+    if (!mounted) return;
+    final namedSelectedPersonIds =
+        _getNamedSelectedPersonIds(selectedPersonIds, personMap);
+
+    String? targetPersonId;
+    PersonEntity? targetPerson;
+    String? seedClusterId;
+    if (namedSelectedPersonIds.length == 1) {
+      targetPersonId = namedSelectedPersonIds.first;
+      targetPerson = personMap[targetPersonId];
+    } else {
+      final initialPersons = await SearchService.instance.getAllFace(
+        null,
+        minClusterSize: kMinimumClusterSizeAllFaces,
+      );
+      if (!mounted) return;
+      final namedPersons = initialPersons
+          .where(
+            (result) =>
+                (result.params[kPersonParamID] as String?)?.isNotEmpty ?? false,
+          )
+          .toList();
+      final selection = await showMergeClustersToPersonPage(
+        context,
+        initialPersons: namedPersons,
+        seedClusterId: selectedClusterIds.first,
+      );
+      if (!mounted) return;
+      targetPersonId = selection?.personId;
+      seedClusterId = selection?.seedClusterId;
+      targetPerson = selection?.person;
+    }
+
+    if (targetPersonId == null || targetPersonId.isEmpty) return;
+
+    final person = targetPerson ?? personMap[targetPersonId];
+    if (person == null) return;
+    try {
+      for (final clusterID in selectedClusterIds) {
+        if (seedClusterId != null && clusterID == seedClusterId) {
+          continue;
         }
-      },
-    );
+        await ClusterFeedbackService.instance.addClusterToExistingPerson(
+          clusterID: clusterID,
+          person: person,
+        );
+      }
+      widget.selectedPeople.clearAll();
+    } catch (e, s) {
+      _logger.severe('Merging clusters failed', e, s);
+    }
   }
 }

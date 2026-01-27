@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:ente_crypto/ente_crypto.dart';
+import 'package:ente_pure_utils/ente_pure_utils.dart';
 import "package:fast_base58/fast_base58.dart";
 import 'package:flutter/foundation.dart';
 import "package:flutter/material.dart";
@@ -17,19 +18,19 @@ import 'package:photos/core/network/network.dart';
 import 'package:photos/db/collections_db.dart';
 import 'package:photos/db/device_files_db.dart';
 import 'package:photos/db/files_db.dart';
+import 'package:photos/db/social_db.dart';
 import 'package:photos/db/trash_db.dart';
 import 'package:photos/events/collection_updated_event.dart';
 import 'package:photos/events/files_updated_event.dart';
 import 'package:photos/events/force_reload_home_gallery_event.dart';
 import 'package:photos/events/local_photos_updated_event.dart';
-import 'package:photos/extensions/list.dart';
-import 'package:photos/extensions/stop_watch.dart';
 import "package:photos/generated/l10n.dart";
 import 'package:photos/models/api/collection/collection_file_item.dart';
 import 'package:photos/models/api/collection/create_request.dart';
 import "package:photos/models/api/collection/public_url.dart";
 import "package:photos/models/api/collection/user.dart";
 import "package:photos/models/api/metadata.dart";
+import 'package:photos/models/collection/action.dart';
 import 'package:photos/models/collection/collection.dart';
 import 'package:photos/models/collection/collection_items.dart';
 import 'package:photos/models/file/file.dart';
@@ -50,6 +51,7 @@ class CollectionsService {
   static const _collectionsSyncTimeKey = "collections_sync_time_x";
 
   static const int kMaximumWriteAttempts = 5;
+  static const int _maxSocialCleanupRetries = 3;
 
   final _logger = Logger("CollectionsService");
 
@@ -74,6 +76,11 @@ class CollectionsService {
   final _cachedPublicAlbumJWT = <int, String>{};
   final _cachedPublicCollectionID = <int>[];
   final _cachedPublicAlbumKey = <int, String>{};
+
+  // In-memory list of recently used collection IDs for add/move actions
+  // Most recently used is at the front
+  static const int _maxRecentlyUsedCollections = 3;
+  final _recentlyUsedCollectionIDs = <int>[];
 
   CollectionsService._privateConstructor() {
     _db = CollectionsDB.instance;
@@ -140,6 +147,7 @@ class CollectionsService {
     for (final collection in fetchedCollections) {
       if (collection.isDeleted) {
         await _filesDB.deleteCollection(collection.id);
+        await _cleanupSocialData(collection.id);
         await setCollectionSyncTime(collection.id, null);
         if (_collectionIDToCollections.containsKey(collection.id)) {
           shouldFireDeleteEvent = true;
@@ -233,6 +241,83 @@ class CollectionsService {
     return true;
   }
 
+  /// Returns true if the file exists in any shared collection.
+  ///
+  /// A collection is considered "shared" if it has sharees, has a public link,
+  /// or is owned by someone else (incoming share).
+  Future<bool> isFileInSharedCollection(int uploadedFileID) async {
+    final Set<int> collectionIDs =
+        await _filesDB.getAllCollectionIDsOfFile(uploadedFileID);
+
+    if (collectionIDs.isEmpty) {
+      return false;
+    }
+
+    final int? currentUserID = _config.getUserID();
+    if (currentUserID == null) {
+      return false;
+    }
+
+    for (final int collectionID in collectionIDs) {
+      final Collection? collection = _collectionIDToCollections[collectionID];
+
+      if (collection == null || collection.isDeleted) {
+        continue;
+      }
+
+      if (collection.hasSharees ||
+          collection.hasLink ||
+          !collection.isOwner(currentUserID)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// Returns the count of shared collections containing this file.
+  /// Uses early exit optimization - stops counting at 2.
+  ///
+  /// Returns:
+  /// - 0: File not in any shared collection
+  /// - 1: File in exactly one shared collection
+  /// - 2: File in multiple shared collections (early exit)
+  Future<int> getSharedCollectionCountForFile(int uploadedFileID) async {
+    final Set<int> collectionIDs =
+        await _filesDB.getAllCollectionIDsOfFile(uploadedFileID);
+
+    if (collectionIDs.isEmpty) {
+      return 0;
+    }
+
+    final int? currentUserID = _config.getUserID();
+    if (currentUserID == null) {
+      return 0;
+    }
+
+    int sharedCount = 0;
+    for (final int collectionID in collectionIDs) {
+      final Collection? collection = _collectionIDToCollections[collectionID];
+
+      if (collection == null || collection.isDeleted) {
+        continue;
+      }
+
+      // Same logic as isFileInSharedCollection
+      if (collection.hasSharees ||
+          collection.hasLink ||
+          !collection.isOwner(currentUserID)) {
+        sharedCount++;
+        // Early exit: we only need to distinguish between 0, 1, and >1
+        if (sharedCount > 1) {
+          return 2;
+        }
+      }
+    }
+
+    return sharedCount;
+  }
+
   Future<List<Collection>> getArchivedCollection() async {
     final allCollections = getCollectionsForUI();
     return allCollections
@@ -245,15 +330,12 @@ class CollectionsService {
   List<Collection> getHiddenCollections({bool includeDefaultHidden = true}) {
     if (includeDefaultHidden) {
       return _collectionIDToCollections.values
-          .toList()
-          .where((element) => element.isHidden())
+          .where((c) => c.isHidden())
           .toList();
     } else {
       return _collectionIDToCollections.values
-          .toList()
           .where(
-            (element) => (element.isHidden() &&
-                element.id != cachedDefaultHiddenCollection?.id),
+            (c) => c.isHidden() && c.id != cachedDefaultHiddenCollection?.id,
           )
           .toList();
     }
@@ -261,21 +343,14 @@ class CollectionsService {
 
   Set<int> getHiddenCollectionIds() {
     return _collectionIDToCollections.values
-        .toList()
-        .where((element) => element.isHidden())
+        .where((c) => c.isHidden())
         .map((e) => e.id)
         .toSet();
   }
 
   Set<int> archivedOrHiddenCollectionIds() {
     return _collectionIDToCollections.values
-        .toList()
-        .where(
-          (element) =>
-              element.hasShareeArchived() ||
-              element.isHidden() ||
-              element.isArchived(),
-        )
+        .where((c) => c.isArchived() || c.isHidden())
         .map((e) => e.id)
         .toSet();
   }
@@ -401,6 +476,42 @@ class CollectionsService {
         .toList();
   }
 
+  /// Records a collection as recently used for add/move actions.
+  /// Most recently used collection is moved to front.
+  void recordCollectionUsage(int collectionID) {
+    _recentlyUsedCollectionIDs.remove(collectionID);
+    _recentlyUsedCollectionIDs.insert(0, collectionID);
+    if (_recentlyUsedCollectionIDs.length > _maxRecentlyUsedCollections) {
+      _recentlyUsedCollectionIDs.removeLast();
+    }
+  }
+
+  /// Returns a list of recently used collections for add/move actions.
+  /// Filters out collections that no longer exist or are hidden.
+  List<Collection> getRecentlyUsedCollections() {
+    final List<Collection> result = [];
+    for (final id in _recentlyUsedCollectionIDs) {
+      final collection = _collectionIDToCollections[id];
+      if (collection != null &&
+          !collection.isDeleted &&
+          !collection.isHidden()) {
+        result.add(collection);
+      }
+    }
+    return result;
+  }
+
+  bool canRemoveFilesFromAllParticipants(Collection collection) {
+    final int? userID = _config.getUserID();
+    if (userID == null) {
+      return false;
+    }
+    if (collection.isOwner(userID)) {
+      return true;
+    }
+    return collection.isAdmin(userID);
+  }
+
   List<int> getAllOwnedCollectionIDs() {
     final int userID = _config.getUserID()!;
     return _collectionIDToCollections.values
@@ -438,8 +549,15 @@ class CollectionsService {
           await CollectionsService.instance.getCollectionIDToNewestFileTime();
     }
 
+    // Sort incoming collections, then separate pinned from rest
     incoming.sort(
       (first, second) {
+        // Sharee-pinned collections should come first
+        final firstPinned = first.hasShareePinned();
+        final secondPinned = second.hasShareePinned();
+        if (firstPinned && !secondPinned) return -1;
+        if (!firstPinned && secondPinned) return 1;
+
         int comparison;
         if (sortKey == AlbumSortKey.albumName) {
           comparison = compareAsciiLowerCaseNatural(
@@ -836,6 +954,7 @@ class CollectionsService {
         final deletedCollection = collection.copyWith(isDeleted: true);
         _collectionIDToCollections[collection.id] = deletedCollection;
         unawaited(_db.insert([deletedCollection]));
+        await _cleanupSocialData(collection.id);
       } else {
         await _handleCollectionDeletion(collection);
       }
@@ -852,6 +971,7 @@ class CollectionsService {
 
   Future<void> _handleCollectionDeletion(Collection collection) async {
     await _filesDB.deleteCollection(collection.id);
+    await _cleanupSocialData(collection.id);
     final deletedCollection = collection.copyWith(isDeleted: true);
     unawaited(_db.insert([deletedCollection]));
     _collectionIDToCollections[collection.id] = deletedCollection;
@@ -866,6 +986,29 @@ class CollectionsService {
     sync().ignore();
     // not required once remote & local world are separate
     LocalSyncService.instance.syncAll().ignore();
+  }
+
+  Future<void> _cleanupSocialData(int collectionID, {int attempt = 0}) async {
+    try {
+      await SocialDB.instance.deleteCollectionData(collectionID);
+    } catch (e, s) {
+      if (attempt < _maxSocialCleanupRetries) {
+        final backoff = Duration(
+          milliseconds: 100 * pow(2, attempt + 1).toInt(),
+        );
+        _logger.info(
+          'Failed to cleanup social data for $collectionID (${e.runtimeType}), '
+          'retrying (attempt ${attempt + 1}/$_maxSocialCleanupRetries) in ${backoff.inMilliseconds}ms',
+        );
+        await Future.delayed(backoff);
+        return _cleanupSocialData(collectionID, attempt: attempt + 1);
+      }
+      _logger.severe(
+        'Failed to cleanup social data for $collectionID after $_maxSocialCleanupRetries retries',
+        e,
+        s,
+      );
+    }
   }
 
   Uint8List getCollectionKey(int collectionID) {
@@ -1013,6 +1156,14 @@ class CollectionsService {
         },
       );
       collection.setName(newName);
+      _collectionIDToCollections[collection.id] = collection;
+      Bus.instance.fire(
+        CollectionUpdatedEvent(
+          collection.id,
+          <EnteFile>[],
+          "rename_collection",
+        ),
+      );
       sync().ignore();
     } catch (e, s) {
       _logger.warning("failed to rename collection", e, s);
@@ -1221,6 +1372,7 @@ class CollectionsService {
           "collectionID": collection.id,
           "enableCollect": enableCollect,
           "enableJoin": true,
+          "enableComment": true,
         },
       );
       collection.publicURLs.add(PublicURL.fromMap(response.data["result"]));
@@ -1261,6 +1413,10 @@ class CollectionsService {
     } on DioException catch (e) {
       if (e.response?.statusCode == 402) {
         throw SharingNotPermittedForFreeAccountsError();
+      }
+      if (e.response?.statusCode == 403 &&
+          e.response?.data?['code'] == 'LINK_EDIT_NOT_ALLOWED') {
+        throw LinkEditNotAllowedError();
       }
       rethrow;
     } catch (e, s) {
@@ -1312,6 +1468,73 @@ class CollectionsService {
       if (e is DioException && e.response?.statusCode == 401) {
         throw UnauthorizedError();
       }
+      rethrow;
+    }
+  }
+
+  Future<List<CollectionAction>> fetchPendingRemovalActions() async {
+    try {
+      final response = await _enteDio.get(
+        "/collection-actions/pending-remove/",
+      );
+      final List<dynamic> rawActions =
+          (response.data["actions"] as List<dynamic>?) ?? const [];
+      final actions = rawActions
+          .map(
+            (dynamic action) => CollectionAction.fromJson(
+              Map<String, dynamic>.from(action as Map<dynamic, dynamic>),
+            ),
+          )
+          .toList(growable: false);
+      _logger
+          .info("Fetched ${actions.length} pending collection removal actions");
+      return actions;
+    } catch (e, s) {
+      _logger.warning("Failed to fetch pending removal actions", e, s);
+      rethrow;
+    }
+  }
+
+  Future<List<int>> fetchDeleteSuggestionFileIDs() async {
+    try {
+      final response =
+          await _enteDio.get("/collection-actions/delete-suggestions/");
+      final List<dynamic> rawActions =
+          (response.data["actions"] as List<dynamic>?) ?? const [];
+      final actions = rawActions
+          .map(
+            (dynamic action) => CollectionAction.fromJson(
+              Map<String, dynamic>.from(action as Map<dynamic, dynamic>),
+            ),
+          )
+          .toList(growable: false);
+      final Set<int> uniqueFileIDs = <int>{};
+      for (final action in actions) {
+        if (action.fileID != null) {
+          uniqueFileIDs.add(action.fileID!);
+        }
+      }
+      _logger.info(
+        "Fetched ${uniqueFileIDs.length} unique delete suggestion file IDs",
+      );
+      return uniqueFileIDs.toList();
+    } catch (e, s) {
+      _logger.warning("Failed to fetch delete suggestion actions", e, s);
+      rethrow;
+    }
+  }
+
+  Future<void> rejectDeleteSuggestions(List<int> fileIDs) async {
+    if (fileIDs.isEmpty) {
+      return;
+    }
+    try {
+      await _enteDio.post(
+        "/collection-actions/reject-delete-suggestions",
+        data: {"fileIDs": fileIDs},
+      );
+    } catch (e, s) {
+      _logger.warning("Failed to reject delete suggestions", e, s);
       rethrow;
     }
   }
@@ -2131,10 +2354,62 @@ class CollectionsService {
       }
 
       await _filesDB.removeFromCollection(collectionID, params["fileIDs"]);
-      Bus.instance
-          .fire(CollectionUpdatedEvent(collectionID, batch, "removeFrom"));
-      Bus.instance.fire(LocalPhotosUpdatedEvent(batch, source: "removeFrom"));
+      Bus.instance.fire(
+        CollectionUpdatedEvent(
+          collectionID,
+          batch,
+          "removeFrom",
+          type: EventType.deletedFromRemote,
+        ),
+      );
+      Bus.instance.fire(
+        LocalPhotosUpdatedEvent(
+          batch,
+          source: "removeFrom",
+          type: EventType.deletedFromRemote,
+        ),
+      );
     }
+    RemoteSyncService.instance.sync(silently: true).ignore();
+  }
+
+  Future<void> suggestDeleteFromCollection(
+    int collectionID,
+    List<EnteFile> files,
+  ) async {
+    final List<int> fileIDs =
+        files.map((file) => file.uploadedFileID).whereType<int>().toList();
+    if (fileIDs.isEmpty) {
+      return;
+    }
+    final params = <String, dynamic>{
+      "collectionID": collectionID,
+      "fileIDs": fileIDs,
+    };
+    final resp = await _enteDio.post(
+      "/collections/suggest-delete",
+      data: params,
+    );
+    if (resp.statusCode != 200) {
+      throw Exception("Failed to send delete suggestion");
+    }
+
+    await _filesDB.removeFromCollection(collectionID, fileIDs);
+    Bus.instance.fire(
+      CollectionUpdatedEvent(
+        collectionID,
+        files,
+        "suggestDelete",
+        type: EventType.deletedFromRemote,
+      ),
+    );
+    Bus.instance.fire(
+      LocalPhotosUpdatedEvent(
+        files,
+        source: "suggestDelete",
+        type: EventType.deletedFromRemote,
+      ),
+    );
     RemoteSyncService.instance.sync(silently: true).ignore();
   }
 

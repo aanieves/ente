@@ -15,6 +15,7 @@ import (
 	"net/smtp"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/ente-io/museum/ente"
 	"github.com/ente-io/stacktrace"
@@ -146,7 +147,8 @@ func sendViaSMTP(toEmails []string, fromName string, fromEmail string, subject s
 		emailAddresses += sanitizeHeaderValue(addr)
 	}
 
-	header := "From: " + cleanFromName + " <" + cleanFromEmail + ">\n" +
+	header :=  "Date: " + time.Now().Format(time.RFC1123Z) + "\n" +
+		"From: " + cleanFromName + " <" + cleanFromEmail + ">\n" +
 		"To: " + emailAddresses + "\n" +
 		"Subject: " + cleanSubject + "\n" +
 		"MIME-Version: 1.0\n" +
@@ -352,6 +354,85 @@ func GetMaskedEmail(email string) string {
 		// Should ideally never happen, there should always be an @ symbol
 		return "[invalid_email]"
 	}
+}
+
+// GetMaskedEmailForPublic masks an email for public display.
+// Format: first 2 chars of username + masked remainder + @ + first char of domain + masked middle + last char of domain
+func GetMaskedEmailForPublic(email string) string {
+	email = strings.TrimSpace(email)
+	at := strings.LastIndex(email, "@")
+	if at <= 0 || at == len(email)-1 {
+		return "[invalid_email]"
+	}
+	username := email[:at]
+	domain := email[at+1:]
+
+	maskedUsername := maskForPublicUsername(username)
+	maskedDomain := maskForPublicDomain(domain)
+
+	return maskedUsername + "@" + maskedDomain
+}
+
+// maskForPublicUsername masks a username keeping the first 2 runes visible.
+// Remaining runes are replaced with asterisks.
+func maskForPublicUsername(s string) string {
+	runes := []rune(s)
+	if len(runes) <= 2 {
+		return s
+	}
+	return string(runes[:2]) + strings.Repeat("*", len(runes)-2)
+}
+
+// maskForPublicDomain masks a domain showing first and last rune.
+// Middle runes are replaced with asterisks.
+func maskForPublicDomain(domain string) string {
+	runes := []rune(domain)
+	if len(runes) <= 2 {
+		return domain
+	}
+	return string(runes[0]) + strings.Repeat("*", len(runes)-2) + string(runes[len(runes)-1])
+}
+
+// GetMaskedEmailWithHint masks both the username and non-TLD domain segments while keeping helpful hints.
+func GetMaskedEmailWithHint(email string) string {
+	email = strings.TrimSpace(email)
+	at := strings.LastIndex(email, "@")
+	if at <= 0 || at == len(email)-1 {
+		return "[invalid_email]"
+	}
+	local := email[:at]
+	domain := email[at+1:]
+
+	maskedLocal := maskEmailSegment(local)
+	if domain == "" {
+		return maskedLocal + "@[invalid_domain]"
+	}
+
+	domainParts := strings.Split(domain, ".")
+	if len(domainParts) == 1 {
+		return fmt.Sprintf("%s@%s", maskedLocal, maskEmailSegment(domainParts[0]))
+	}
+
+	tld := domainParts[len(domainParts)-1]
+	mainParts := domainParts[:len(domainParts)-1]
+	for i, part := range mainParts {
+		mainParts[i] = maskEmailSegment(part)
+	}
+	return fmt.Sprintf("%s@%s.%s", maskedLocal, strings.Join(mainParts, "."), tld)
+}
+
+func maskEmailSegment(segment string) string {
+	segment = strings.TrimSpace(segment)
+	if segment == "" {
+		return "*"
+	}
+	if len(segment) == 1 {
+		return segment + "*"
+	}
+	if len(segment) == 2 {
+		return segment[:1] + "*"
+	}
+	return segment[:1] + strings.Repeat("*", len(segment)-2) + segment[len(segment)-1:]
 }
 
 // getMailBody generates the mail html body from provided template and data

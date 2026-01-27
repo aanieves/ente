@@ -33,8 +33,10 @@ import "package:photos/services/home_widget_service.dart";
 import 'package:photos/services/ignored_files_service.dart';
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
 import "package:photos/services/machine_learning/similar_images_service.dart";
+import "package:photos/services/notification_service.dart";
 import 'package:photos/services/search_service.dart';
 import 'package:photos/services/sync/sync_service.dart';
+import 'package:photos/services/video_preview_service.dart';
 import 'package:photos/utils/file_uploader.dart';
 import "package:photos/utils/lock_screen_settings.dart";
 import 'package:photos/utils/validator_util.dart';
@@ -58,16 +60,12 @@ class Configuration {
   static const keyShouldBackupOverMobileData = "should_backup_over_mobile_data";
   static const keyShouldBackupVideos = "should_backup_videos";
   static const keyShowSystemLockScreen = "should_show_lock_screen";
-  static const keyHasSelectedAnyBackupFolder =
-      "has_selected_any_folder_for_backup";
   static const lastTempFolderClearTimeKey = "last_temp_folder_clear_time";
   static const secretKeyKey = "secret_key";
   static const tokenKey = "token";
   static const encryptedTokenKey = "encrypted_token";
   static const userIDKey = "user_id";
   static const hasMigratedSecureStorageKey = "has_migrated_secure_storage";
-  static const hasSelectedAllFoldersForBackupKey =
-      "has_selected_all_folders_for_backup";
   static const anonymousUserIDKey = "anonymous_user_id";
   static const endPointKey = "endpoint";
   static final _logger = Logger("Configuration");
@@ -134,6 +132,7 @@ class Configuration {
         await _migrateSecurityStorageToFirstUnlock();
       }
       SuperLogging.setUserID(await _getOrCreateAnonymousUserID()).ignore();
+      _logger.info('User ID: ${getUserID()}');
     } catch (e, s) {
       _logger.severe("Configuration init failed", e, s);
       /*
@@ -194,6 +193,9 @@ class Configuration {
   Future<void> logout({bool autoLogout = false}) async {
     _logger.info("Logging out, autoLogout: $autoLogout");
     if (!autoLogout) {
+      if (flagService.stopStreamProcess) {
+        VideoPreviewService.instance.stop('logout');
+      }
       if (SyncService.instance.isSyncInProgress()) {
         SyncService.instance.stopSync();
         try {
@@ -213,6 +215,11 @@ class Configuration {
     _cachedToken = null;
     _secretKey = null;
     _volatilePassword = null;
+
+    // Clear all scheduled notifications (ritual reminders, memories, etc.)
+    await NotificationService.instance.clearAllScheduledNotifications(
+      logLines: false,
+    );
 
     // Clear all database tables
     await FilesDB.instance.clearTable();
@@ -252,6 +259,18 @@ class Configuration {
         "MemoriesCacheService not initialized or failed to clear",
         e,
       );
+    }
+
+    // Reset Ente Rewind caches and services
+    try {
+      wrappedService.resetForLogout();
+    } catch (e) {
+      _logger.info("WrappedService not initialized or failed to reset", e);
+    }
+    try {
+      await wrappedCacheService.clearAll();
+    } catch (e) {
+      _logger.info("WrappedCacheService not initialized or failed to clear", e);
     }
 
     if (!autoLogout) {
@@ -686,22 +705,6 @@ class Configuration {
 
   String? getVolatilePassword() {
     return _volatilePassword;
-  }
-
-  Future<void> setHasSelectedAnyBackupFolder(bool val) async {
-    await _preferences.setBool(keyHasSelectedAnyBackupFolder, val);
-  }
-
-  bool hasSelectedAnyBackupFolder() {
-    return _preferences.getBool(keyHasSelectedAnyBackupFolder) ?? false;
-  }
-
-  bool hasSelectedAllFoldersForBackup() {
-    return _preferences.getBool(hasSelectedAllFoldersForBackupKey) ?? false;
-  }
-
-  Future<void> setSelectAllFoldersForBackup(bool value) async {
-    await _preferences.setBool(hasSelectedAllFoldersForBackupKey, value);
   }
 
   Future<void> _migrateSecurityStorageToFirstUnlock() async {

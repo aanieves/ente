@@ -14,6 +14,7 @@ import "package:flutter/material.dart";
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:locker/core/locale.dart';
 import 'package:locker/l10n/l10n.dart';
+import 'package:locker/services/collections/collections_service.dart';
 import 'package:locker/services/configuration.dart';
 import 'package:locker/ui/pages/home_page.dart';
 import 'package:locker/ui/pages/onboarding_page.dart';
@@ -22,7 +23,13 @@ import 'package:window_manager/window_manager.dart';
 
 class App extends StatefulWidget {
   final Locale? locale;
-  const App({super.key, this.locale = const Locale("en")});
+  final AdaptiveThemeMode? savedThemeMode;
+
+  const App({
+    super.key,
+    this.locale = const Locale("en"),
+    this.savedThemeMode,
+  });
 
   static void setLocale(BuildContext context, Locale newLocale) {
     final _AppState state = context.findAncestorStateOfType<_AppState>()!;
@@ -85,6 +92,15 @@ class _AppState extends State<App>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (Configuration.instance.hasConfiguredAccount()) {
+        CollectionService.instance.sync();
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     Widget buildApp() {
       if (Platform.isAndroid ||
@@ -94,7 +110,7 @@ class _AppState extends State<App>
         return AdaptiveTheme(
           light: lightThemeData,
           dark: darkThemeData,
-          initial: AdaptiveThemeMode.system,
+          initial: widget.savedThemeMode ?? AdaptiveThemeMode.system,
           builder: (lightTheme, dartTheme) => MaterialApp(
             title: "ente",
             themeMode: ThemeMode.system,

@@ -124,6 +124,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionCannotBeDeleted => 'This collection cannot be deleted';
 
   @override
+  String get collectionCannotBeEdited => 'This collection cannot be edited';
+
+  @override
+  String get collectionCannotBeShared => 'This collection cannot be shared';
+
+  @override
   String get deleteCollection => 'Delete collection';
 
   @override
@@ -217,6 +223,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get save => 'Save';
 
   @override
+  String get download => 'Download';
+
+  @override
   String get deleteFile => 'Delete item';
 
   @override
@@ -233,6 +242,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createCollection => 'Create collection';
+
+  @override
+  String get enterCollectionName => 'Enter collection name';
 
   @override
   String get nothingYet => 'Nothing yet';
@@ -344,6 +356,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uncategorized => 'Uncategorized';
+
+  @override
+  String get syncing => 'Syncing...';
 
   @override
   String get syncingTrash => 'Syncing trash...';
@@ -494,6 +509,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get theme => 'Theme';
 
   @override
+  String get appearance => 'Appearance';
+
+  @override
   String get lightTheme => 'Light';
 
   @override
@@ -509,6 +527,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get about => 'About';
 
   @override
+  String get aboutUs => 'About us';
+
+  @override
   String get weAreOpenSource => 'We are open source!';
 
   @override
@@ -522,6 +543,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get support => 'Support';
+
+  @override
+  String get helpAndSupport => 'Help and Support';
 
   @override
   String get contactSupport => 'Contact support';
@@ -629,7 +653,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteName => 'Title';
 
   @override
-  String get noteNameHint => 'Hint text';
+  String get noteNameHint => 'Note title';
 
   @override
   String get noteContent => 'Content';
@@ -1145,15 +1169,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uploadFileCountLimitErrorBody =>
-      'Your individual or family account has hit the 1000-file limit.';
+      'You\'ve reached your file limit. Upgrade to a paid plan for more storage.';
 
   @override
   String get uploadFileCountLimitErrorToast =>
-      'Action failed. Your individual or family account has hit the 1000-file limit.';
-
-  @override
-  String get uploadSubscriptionRequiredErrorBody =>
-      'Subscription required to save info items.';
+      'Action failed. You\'ve reached your file limit.';
 
   @override
   String get uploadFileTooLargeErrorTitle => 'File too large';
@@ -1307,11 +1327,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginToEnteAccount => 'Log in to your Ente account';
 
   @override
-  String get unlockLockerPaidPlanTitle => 'Unlock Locker with a paid plan.';
+  String get unlockLockerNewUserTitle => 'Join Ente to use Locker';
 
   @override
-  String get unlockLockerPaidPlanBody =>
-      'Locker is available only to Ente photos paid users. Upgrade to a paid plan from Photos to use Locker';
+  String get unlockLockerNewUserBody =>
+      'Locker is currently available only to existing Ente users. You can create an account on Ente Photos to use Locker.';
 
   @override
   String get checkoutEntePhotos => 'Checkout Ente Photos';
@@ -1468,4 +1488,287 @@ class AppLocalizationsEn extends AppLocalizations {
   String fileCount(String used, String max) {
     return '$used / $max';
   }
+
+  @override
+  String get important => 'Important';
+
+  @override
+  String get unimportant => 'Unimportant';
+
+  @override
+  String get removingFromImportant => 'Removing from important...';
+
+  @override
+  String get markingAsImportant => 'Marking as important...';
+
+  @override
+  String get fileMarkedAsImportant => 'Item marked as important';
+
+  @override
+  String get fileRemovedFromImportant => 'Item removed from important';
+
+  @override
+  String filesMarkedAsImportant(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items marked as important',
+      one: '1 item marked as important',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get allFilesAlreadyMarkedAsImportant =>
+      'All items are already marked as important';
+
+  @override
+  String failedToMarkFilesAsImportant(String error) {
+    return 'Failed to mark items as important: $error';
+  }
+
+  @override
+  String failedToUpdateImportantStatus(String error) {
+    return 'Failed to update important status: $error';
+  }
+
+  @override
+  String get sorry => 'Sorry';
+
+  @override
+  String get subscribe => 'Subscribe';
+
+  @override
+  String get sharedWith => 'Shared with';
+
+  @override
+  String get shareLater => 'Share later';
+
+  @override
+  String get enterNameOrEmailToShareWith => 'Enter name or email to share with';
+
+  @override
+  String get chooseFromAnExistingContact => 'Choose from an existing contact';
+
+  @override
+  String get scheduleShare => 'Schedule share';
+
+  @override
+  String get addEmail => 'Add email';
+
+  @override
+  String get addNewEmail => 'Add new email';
+
+  @override
+  String get noSharedUsers =>
+      'Not shared with anyone yet. Share this collection by adding someone\'s email below.';
+
+  @override
+  String get removeAccess => 'Remove access';
+
+  @override
+  String get subscriptionRequiredForSharing =>
+      'You need a paid subscription to share links';
+
+  @override
+  String get sessionExpired => 'Session expired';
+
+  @override
+  String get pleaseLoginAgain => 'Please login again';
+
+  @override
+  String get filters => 'Filters';
+
+  @override
+  String get seeAllCollections => 'All collections';
+
+  @override
+  String get clearAllFilters => 'Clear all';
+
+  @override
+  String get selectLanguage => 'Select language';
+
+  @override
+  String get general => 'General';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String selectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected',
+      one: '1 selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String actionNotSupportedForSharedFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Action is not supported for $count shared files',
+      one: 'Action is not supported for 1 shared file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addTo => 'Add to';
+
+  @override
+  String get shareNotSupportedForSharedFiles =>
+      'Share is not supported for shared files';
+
+  @override
+  String get editNotSupportedForSharedFiles =>
+      'Edit is not supported for shared files';
+
+  @override
+  String get deleteNotSupportedForSharedFiles =>
+      'Delete is not supported for shared files';
+
+  @override
+  String get importantNotSupportedForSharedFiles =>
+      'Important is not supported for shared files';
+
+  @override
+  String get sharingSection => 'Sharing';
+
+  @override
+  String get sharingEnabledToggle => 'Sharing enabled';
+
+  @override
+  String get publicLinkSection => 'Public Link';
+
+  @override
+  String get linkEnabledToggle => 'Link enabled';
+
+  @override
+  String get allowUploads => 'Allow uploads';
+
+  @override
+  String get collectionUpdated => 'Collection updated';
+
+  @override
+  String get actionNotSupportedOnFavouritesAlbum =>
+      'Action not supported on Favourites album';
+
+  @override
+  String get leaveCollectionSuccessfully => 'Left collection successfully';
+
+  @override
+  String leftCollectionsSuccessfully(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Left $count collections successfully',
+      one: 'Left 1 collection successfully',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get removePublicLink => 'Remove public link';
+
+  @override
+  String removePublicLinkConfirmation(String collectionName) {
+    return 'This will remove the public link for accessing \"$collectionName\".';
+  }
+
+  @override
+  String collectionsDeletedSuccessfully(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count collections deleted successfully',
+      one: '1 collection deleted successfully',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreToCollection => 'Restore to collection';
+
+  @override
+  String get restoringFiles => 'Restoring...';
+
+  @override
+  String filesRestoredSuccessfully(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items restored successfully',
+      one: '1 item restored successfully',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get failedToRestoreFiles => 'Failed to restore items';
+
+  @override
+  String get permanentlyDelete => 'Permanently delete';
+
+  @override
+  String permanentlyDeleteFilesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'These $count items',
+      one: 'This item',
+    );
+    return '$_temp0 will be permanently deleted and cannot be recovered.';
+  }
+
+  @override
+  String get yesDelete => 'Yes, delete';
+
+  @override
+  String get deletingFiles => 'Deleting...';
+
+  @override
+  String filesDeletedPermanently(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items deleted permanently',
+      one: '1 item deleted permanently',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get failedToDeleteFiles => 'Failed to delete items';
+
+  @override
+  String get itemsStored => 'Items stored';
+
+  @override
+  String get of_ => 'of';
+
+  @override
+  String get usageYou => 'You';
+
+  @override
+  String get usageFamily => 'Family';
+
+  @override
+  String get searchSettings => 'Search settings';
+
+  @override
+  String get suggestions => 'Suggestions';
+
+  @override
+  String get noResultsFound => 'No results found';
+
+  @override
+  String get viewActiveSessions => 'View active sessions';
+
+  @override
+  String get authToViewYourActiveSessions =>
+      'Please authenticate to view your active sessions';
 }

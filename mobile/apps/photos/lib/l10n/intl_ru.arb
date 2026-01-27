@@ -301,7 +301,6 @@
   "failedToApplyCode": "Не удалось применить код",
   "enterReferralCode": "Введите реферальный код",
   "codeAppliedPageTitle": "Код применён",
-  "changeYourReferralCode": "Изменить ваш реферальный код",
   "change": "Изменить",
   "unavailableReferralCode": "Извините, этот код недоступен.",
   "codeChangeLimitReached": "Извините, вы достигли лимита изменений кода.",
@@ -319,11 +318,9 @@
   "claimFreeStorage": "Получить бесплатное хранилище",
   "inviteYourFriends": "Пригласите своих друзей",
   "failedToFetchReferralDetails": "Не удалось получить данные о рефералах. Пожалуйста, попробуйте позже.",
-  "referralStep1": "1. Даёте этот код своим друзьям",
   "referralStep2": "2. Они подписываются на платный тариф",
   "referralStep3": "3. Вы оба получаете {storageInGB} ГБ* бесплатно",
   "referralsAreCurrentlyPaused": "Реферальная программа временно приостановлена",
-  "youCanAtMaxDoubleYourStorage": "* Вы можете увеличить хранилище максимум в два раза",
   "claimedStorageSoFar": "{isFamilyMember, select, true {Ваша семья получила {storageAmountInGb} ГБ на данный момент} false {Вы получили {storageAmountInGb} ГБ на данный момент} other {Вы получили {storageAmountInGb} ГБ на данный момент!}}",
   "@claimedStorageSoFar": {
     "placeholders": {
@@ -350,7 +347,6 @@
   "removeFromAlbumTitle": "Удалить из альбома?",
   "removeFromAlbum": "Удалить из альбома",
   "itemsWillBeRemovedFromAlbum": "Выбранные элементы будут удалены из этого альбома",
-  "removeShareItemsWarning": "Некоторые из удаляемых вами элементов были добавлены другими людьми, и вы потеряете к ним доступ",
   "addingToFavorites": "Добавление в избранное...",
   "removingFromFavorites": "Удаление из избранного...",
   "sorryCouldNotAddToFavorites": "Извините, не удалось добавить в избранное!",
@@ -1122,7 +1118,6 @@
     "description": "Example: 1.2 GB of 2 GB used or 100 GB or 2TB used"
   },
   "availableStorageSpace": "Свободно {freeAmount} {storageUnit}",
-  "appVersion": "Версия: {versionValue}",
   "verifyIDLabel": "Подтвердить",
   "fileInfoAddDescHint": "Добавить описание...",
   "editLocationTagTitle": "Изменить местоположение",
@@ -1970,14 +1965,6 @@
   "hoorayyyy": "Ураааа!",
   "nothingToTidyUpHere": "Здесь очень вкусно",
   "deletingDash": "Удаление - ",
-  "cLTitle1": "Перейти к дате",
-  "cLDesc1": "На панели информации о файле выберите опцию «Перейти к дате», чтобы просмотреть все фотографии рядом с датой файла.",
-  "cLTitle2": "Быстрое редактирование видео",
-  "cLDesc2": "Видеоредактор был полностью переработан, что значительно увеличило скорость редактирования больших видеороликов и улучшило пользовательский опыт.",
-  "cLTitle3": "Новые воспоминания",
-  "cLDesc3": "\"Игра детей\", \"Зимнее приключение\", \"Неоновая ночь\" и другое.",
-  "cLTitle4": "Галерея пейзажей и многое другое",
-  "cLDesc4": "Поддержка горизонтальной ориентации в основной галерее приложения. Показывайте людей без связанных фотографий вместо их фильтрации. Улучшено определение соотношения сторон видео при публикации из внешних приложений.",
   "closeBy": "Закрыть",
   "@closeBy": {
     "description": "Appears in the similar images page, to indicate that the images are close in terms of appearance"
@@ -2015,11 +2002,11 @@
   "riverCruises": "Вид на реку",
   "facesTimelineBannerTitle": "Линия воспоминаний",
   "@facesTimelineBannerTitle": {
-    "description": "Title for the faces timeline suggestion banner shown on a person's page"
+    "description": "Title for the Memory Lane suggestion banner shown on a person's page"
   },
   "facesTimelineBannerSubtitle": "Смотрите фотографии {name} на протяжении многих лет",
   "@facesTimelineBannerSubtitle": {
-    "description": "Subtitle for faces timeline banner describing the timeline for a person",
+    "description": "Subtitle for Memory Lane banner describing the timeline for a person",
     "placeholders": {
       "name": {
         "type": "String",
@@ -2077,8 +2064,14 @@
   },
   "facesTimelineUnavailable": "Таймлайн готовиться...",
   "@facesTimelineUnavailable": {
-    "description": "Fallback message when the faces timeline cannot be displayed yet"
+    "description": "Fallback message when the Memory Lane cannot be displayed yet"
   },
   "playfulKids": "Игра детей",
-  "coastalCliffs": "Скалы у моря"
+  "coastalCliffs": "Скалы у моря",
+  "cLTitle1": "Изменения дизайна",
+  "cLDesc1": "Экран настроек и страница результатов поиска были переработаны. Строка поиска перемещена наверх.",
+  "cLTitle2": "Улучшения",
+  "cLDesc2": "Масштабирование видео щипком. Более быстрая загрузка вкладки поиска. Администраторы и владельцы альбомов могут удалять комментарии. Предварительный просмотр неподдерживаемых форматов. Поиск по категориям, местам, людям и типам файлов. Настраиваемая сортировка на странице людей. Улучшенный процесс объединения людей. Просмотр всех игнорируемых людей. Согласованная сортировка контактов.",
+  "cLTitle3": "Исправления ошибок",
+  "cLDesc3": "Исправлена пауза музыки при открытии приложения. Исправлен свайп для выбора на устройствах Samsung S. Исправлена проблема с частотой кадров в информационном листе. Исправлены проблемы галереи на планшетах и в альбомной ориентации. Исправлена страница без категории, которая не обновлялась после перемещений."
 }

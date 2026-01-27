@@ -14,16 +14,19 @@ import 'package:ente_auth/locale.dart';
 import 'package:ente_auth/theme/colors.dart';
 import 'package:ente_auth/theme/ente_theme.dart';
 import 'package:ente_auth/ui/account/logout_dialog.dart';
+import 'package:ente_auth/ui/common/gradient_button.dart';
 import 'package:ente_auth/ui/components/buttons/button_widget.dart';
 import 'package:ente_auth/ui/components/models/button_result.dart';
+import 'package:ente_auth/ui/home/widgets/rounded_action_buttons.dart';
 import 'package:ente_auth/ui/home_page.dart';
-import 'package:ente_auth/ui/settings/developer_settings_page.dart';
 import 'package:ente_auth/ui/settings/developer_settings_widget.dart';
 import 'package:ente_auth/ui/settings/language_picker.dart';
 import 'package:ente_auth/utils/dialog_util.dart';
 import 'package:ente_auth/utils/navigation_util.dart';
 import 'package:ente_auth/utils/toast_util.dart';
 import 'package:ente_events/event_bus.dart';
+import 'package:ente_ui/components/alert_bottom_sheet.dart';
+import 'package:ente_ui/pages/developer_settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -84,7 +87,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       backgroundColor: accentColor,
       appBar: AppBar(
         leading: const SizedBox(),
-        title: SvgPicture.asset("assets/svg/auth-logo.svg"),
+        title: SvgPicture.asset("assets/svg/app-logo.svg"),
         backgroundColor: accentColor,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -161,51 +164,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFb97dff),
-                                  foregroundColor: accentColor,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 18,
-                                  ),
-                                  minimumSize: const Size(56, 56),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                ),
+                              child: RoundedButton(
+                                label: l10n.signUp,
                                 onPressed: _navigateToSignUpPage,
-                                child: Text(
-                                  l10n.signUp,
-                                  style: textTheme.body.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                                type: RoundedButtonType.secondaryInverse,
                               ),
                             ),
                             const SizedBox(width: 6),
                             Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: accentColor,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 18,
-                                  ),
-                                  minimumSize: const Size(56, 56),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                ),
+                              child: RoundedButton(
+                                label: l10n.logInLabel,
                                 onPressed: _navigateToSignInPage,
-                                child: Text(
-                                  l10n.logInLabel,
-                                  style: textTheme.body.copyWith(
-                                    color: accentColor,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                                type: RoundedButtonType.primaryInverse,
                               ),
                             ),
                           ],
@@ -240,25 +210,37 @@ class _OnboardingPageState extends State<OnboardingPage> {
     _developerModeTapCount++;
     if (_developerModeTapCount >= kDeveloperModeTapCountThreshold) {
       _developerModeTapCount = 0;
-      final result = await showChoiceDialog(
+      await showAlertBottomSheet(
         context,
         title: context.l10n.developerSettings,
-        firstButtonLabel: context.l10n.yes,
-        body: context.l10n.developerSettingsWarning,
+        message: context.l10n.developerSettingsWarning,
+        assetPath: 'assets/warning-grey.png',
         isDismissible: false,
-      );
-      if (result?.action == ButtonAction.first) {
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (BuildContext context) {
-              return const DeveloperSettingsPage();
+        showCloseButton: false,
+        buttons: [
+          GradientButton(
+            text: context.l10n.yes,
+            onTap: () async {
+              Navigator.of(context).pop();
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (BuildContext context) {
+                    return DeveloperSettingsPage(
+                      getCurrentEndpoint: () =>
+                          Configuration.instance.getHttpEndpoint(),
+                      setEndpoint: (url) async =>
+                          Configuration.instance.setHttpEndpoint(url),
+                    );
+                  },
+                ),
+              );
+              if (mounted) {
+                setState(() {});
+              }
             },
           ),
-        );
-        if (mounted) {
-          setState(() {});
-        }
-      }
+        ],
+      );
     }
   }
 

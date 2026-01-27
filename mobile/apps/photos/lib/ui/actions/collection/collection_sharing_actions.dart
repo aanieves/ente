@@ -1,5 +1,6 @@
 import "dart:async";
 
+import 'package:ente_pure_utils/ente_pure_utils.dart' hide isValidEmail;
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:photos/core/configuration.dart';
@@ -30,7 +31,6 @@ import 'package:photos/ui/payment/subscription.dart';
 import 'package:photos/utils/dialog_util.dart';
 import 'package:photos/utils/email_util.dart';
 import 'package:photos/utils/share_util.dart';
-import 'package:photos/utils/standalone/date_time.dart';
 import "package:styled_text/styled_text.dart";
 
 class CollectionActions {
@@ -583,10 +583,27 @@ class CollectionActions {
   }) async {
     final int currentUserID = Configuration.instance.getUserID()!;
     final isCollectionOwner = collection.owner.id == currentUserID;
+    final bool canRemoveAllParticipants =
+        collectionsService.canRemoveFilesFromAllParticipants(collection);
+    final bool isCollectionAdmin =
+        canRemoveAllParticipants && !isCollectionOwner;
     final FilesSplit split = FilesSplit.split(
       files,
       Configuration.instance.getUserID()!,
     );
+    if (isCollectionAdmin) {
+      final filesToRemove = <EnteFile>[
+        ...split.ownedByCurrentUser,
+        ...split.ownedByOtherUsers,
+      ];
+      if (filesToRemove.isNotEmpty) {
+        await collectionsService.removeFromCollection(
+          collection.id,
+          filesToRemove,
+        );
+      }
+      return;
+    }
     if (isCollectionOwner && split.ownedByOtherUsers.isNotEmpty) {
       await collectionsService.removeFromCollection(
         collection.id,
@@ -628,6 +645,21 @@ class CollectionActions {
 
     final Map<int, List<EnteFile>> collectionToFilesMap =
         await FilesDB.instance.getAllFilesGroupByCollectionID(uploadedIDs);
+
+    // Fix files in pendingAssignMap with correct collectionID entries.
+    // This is needed when files are selected after filtering by another album,
+    // as the file's collectionID might point to the filtered album instead of
+    // the current collection.
+    final filesInCurrentCollection = collectionToFilesMap[collection.id];
+    if (filesInCurrentCollection != null) {
+      for (final file in filesInCurrentCollection) {
+        if (file.uploadedFileID != null &&
+            pendingAssignMap.containsKey(file.uploadedFileID) &&
+            file.ownerID == currentUserID) {
+          pendingAssignMap[file.uploadedFileID!] = file;
+        }
+      }
+    }
 
     // Find and map the files from current collection to to entries in other
     // collections. This mapping is done to avoid moving all the files to

@@ -1,32 +1,35 @@
 import 'dart:async';
 import 'dart:io';
 
+import "package:app_links/app_links.dart";
 import "package:ente_accounts/services/user_service.dart";
 import 'package:ente_events/event_bus.dart';
-import "package:ente_ui/components/buttons/icon_button_widget.dart";
+import "package:ente_ui/components/alert_bottom_sheet.dart";
 import 'package:ente_ui/theme/ente_theme.dart';
 import 'package:ente_ui/utils/dialog_util.dart';
-import 'package:ente_utils/email_util.dart';
 import 'package:flutter/material.dart';
+import "package:flutter_svg/flutter_svg.dart";
 import "package:hugeicons/hugeicons.dart";
 import 'package:listen_sharing_intent/listen_sharing_intent.dart';
 import 'package:locker/events/collections_updated_event.dart';
+import 'package:locker/events/trigger_logout_event.dart';
 import 'package:locker/l10n/l10n.dart';
-import 'package:locker/models/selected_collections.dart';
-import 'package:locker/models/ui_section_type.dart';
+import 'package:locker/models/selected_files.dart';
 import 'package:locker/services/collections/collections_service.dart';
 import 'package:locker/services/collections/models/collection.dart';
+import 'package:locker/services/configuration.dart';
 import 'package:locker/services/files/sync/models/file.dart';
-import "package:locker/ui/collections/collection_flex_grid_view.dart";
-import "package:locker/ui/collections/section_title.dart";
+import "package:locker/states/user_details_state.dart";
+import "package:locker/ui/components/empty_state_widget.dart";
+import "package:locker/ui/components/gradient_button.dart";
 import "package:locker/ui/components/home_empty_state_widget.dart";
 import 'package:locker/ui/components/recents_section_widget.dart';
 import 'package:locker/ui/components/search_result_view.dart';
+import "package:locker/ui/drawer/drawer_page.dart";
 import 'package:locker/ui/mixins/search_mixin.dart';
-import 'package:locker/ui/pages/all_collections_page.dart';
 import 'package:locker/ui/pages/save_page.dart';
-import "package:locker/ui/pages/settings_page.dart";
 import 'package:locker/ui/pages/uploader_page.dart';
+import "package:locker/ui/viewer/actions/file_selection_overlay_bar.dart";
 import 'package:locker/utils/collection_sort_util.dart';
 import 'package:logging/logging.dart';
 
@@ -34,6 +37,7 @@ class CustomLockerAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   final GlobalKey<ScaffoldState> scaffoldKey;
   final bool isSearchActive;
+  final bool isSyncing;
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
   final VoidCallback onSearchFocused;
@@ -44,6 +48,7 @@ class CustomLockerAppBar extends StatelessWidget
     super.key,
     required this.scaffoldKey,
     required this.isSearchActive,
+    this.isSyncing = false,
     required this.searchController,
     required this.searchFocusNode,
     required this.onSearchFocused,
@@ -57,6 +62,7 @@ class CustomLockerAppBar extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final colorScheme = getEnteColorScheme(context);
+    final textTheme = getEnteTextTheme(context);
     final hasQuery = searchController.text.isNotEmpty;
     final showClearIcon = isSearchActive || hasQuery;
 
@@ -72,7 +78,7 @@ class CustomLockerAppBar extends StatelessWidget
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -87,25 +93,35 @@ class CustomLockerAppBar extends StatelessWidget
                         child: HugeIcon(
                           icon: HugeIcons.strokeRoundedMenu01,
                           color: Colors.white,
+                          strokeWidth: 2.25,
                         ),
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    onLongPress: () {
-                      sendLogs(
-                        context,
-                        'support@ente.io',
-                        subject: context.l10n.lockerLogs,
-                        body: 'Debug logs for Locker app.\n\n',
-                      );
-                    },
-                    child: Image.asset(
-                      'assets/locker-logo.png',
-                      height: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 48),
+                  isSyncing
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              context.l10n.syncing,
+                              style: textTheme.body.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        )
+                      : SvgPicture.asset('assets/svg/app-logo.svg'),
                 ],
               ),
             ),
@@ -127,10 +143,8 @@ class CustomLockerAppBar extends StatelessWidget
                   textAlignVertical: TextAlignVertical.center,
                   decoration: InputDecoration(
                     hintText: context.l10n.searchHint,
-                    hintStyle: TextStyle(
+                    hintStyle: textTheme.smallBold.copyWith(
                       color: colorScheme.iconColor,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
                     ),
                     border: InputBorder.none,
                     focusedBorder: InputBorder.none,
@@ -145,6 +159,7 @@ class CustomLockerAppBar extends StatelessWidget
                         icon: HugeIcons.strokeRoundedSearch01,
                         color: colorScheme.primary700,
                         size: 20,
+                        strokeWidth: 1.75,
                       ),
                     ),
                     prefixIconConstraints: const BoxConstraints(
@@ -192,25 +207,30 @@ class HomePage extends UploaderPage {
 
 class _HomePageState extends UploaderPageState<HomePage>
     with TickerProviderStateMixin, SearchMixin {
-  late final _settingsPage = SettingsPage(
+  late final _settingsPage = DrawerPage(
     emailNotifier: UserService.instance.emailValueNotifier,
     scaffoldKey: scaffoldKey,
   );
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final _searchFocusNode = FocusNode();
+  final _selectedFiles = SelectedFiles();
+  final _scrollController = ScrollController();
   bool _isLoading = true;
+  bool _hasCompletedInitialLoad = false;
   bool _isSettingsOpen = false;
 
   List<Collection> _collections = [];
-  late final SelectedCollections _selectedCollections;
   List<Collection> _filteredCollections = [];
   List<EnteFile> _recentFiles = [];
   List<EnteFile> _filteredFiles = [];
-  List<Collection> homeCollections = [];
+  final ValueNotifier<List<EnteFile>> _displayedFilesNotifier =
+      ValueNotifier([]);
 
   String? _error;
   final _logger = Logger('HomePage');
   StreamSubscription? _mediaStreamSubscription;
+  StreamSubscription<Uri>? _deepLinkSubscription;
+  StreamSubscription<TriggerLogoutEvent>? _triggerLogoutSubscription;
 
   @override
   void onFileUploadComplete() {
@@ -255,20 +275,11 @@ class _HomePageState extends UploaderPageState<HomePage>
     return CollectionSortUtil.filterAndSortCollections(collections);
   }
 
-  List<Collection> getOnEnteCollections(List<Collection> collections) {
-    return _filterOutUncategorized(collections);
-  }
-
   @override
   void initState() {
     super.initState();
-    _selectedCollections = SelectedCollections();
 
     _loadCollections();
-
-    if (CollectionService.instance.hasCompletedFirstSync()) {
-      _loadCollections();
-    }
 
     // Initialize sharing functionality to handle shared files
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -281,6 +292,8 @@ class _HomePageState extends UploaderPageState<HomePage>
         });
       }
     });
+
+    _initDeepLinks();
 
     // Activate search if initial query is provided (after collections are loaded)
     if (widget.initialSearchQuery != null &&
@@ -298,13 +311,57 @@ class _HomePageState extends UploaderPageState<HomePage>
     Bus.instance.on<CollectionsUpdatedEvent>().listen((event) async {
       await _loadCollections();
     });
+
+    _triggerLogoutSubscription =
+        Bus.instance.on<TriggerLogoutEvent>().listen((event) async {
+      await _autoLogoutAlert();
+    });
   }
 
   @override
   void dispose() {
     _searchFocusNode.dispose();
+    _scrollController.dispose();
+    _displayedFilesNotifier.dispose();
+    _deepLinkSubscription?.cancel();
+    _triggerLogoutSubscription?.cancel();
     disposeSharing();
     super.dispose();
+  }
+
+  Future<void> _autoLogoutAlert() async {
+    if (!mounted) return;
+
+    final navigator = Navigator.of(context);
+    final l10n = context.l10n;
+
+    await showAlertBottomSheet(
+      context,
+      title: l10n.sessionExpired,
+      message: l10n.pleaseLoginAgain,
+      assetPath: "assets/warning-grey.png",
+      isDismissible: false,
+      showCloseButton: false,
+      buttons: [
+        SizedBox(
+          width: double.infinity,
+          child: GradientButton(
+            text: context.l10n.ok,
+            onTap: () async {
+              navigator.pop();
+              final dialog = createProgressDialog(
+                context,
+                l10n.pleaseWait,
+              );
+              await dialog.show();
+              await Configuration.instance.logout();
+              await dialog.hide();
+              navigator.popUntil((route) => route.isFirst);
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   void initializeSharing() {
@@ -403,6 +460,28 @@ class _HomePageState extends UploaderPageState<HomePage>
     _logger.info('Sharing functionality disposed');
   }
 
+  Future<void> _initDeepLinks() async {
+    final appLinks = AppLinks();
+
+    try {
+      final initialLink = await appLinks.getInitialLink();
+      if (initialLink != null) {
+        _logger.info('Initial deep link received');
+      }
+    } catch (e) {
+      _logger.severe('Error getting initial deep link: $e');
+    }
+
+    _deepLinkSubscription = appLinks.uriLinkStream.listen(
+      (Uri uri) {
+        _logger.info('Deep link received via stream');
+      },
+      onError: (err) {
+        _logger.severe('Error receiving deep link: $err');
+      },
+    );
+  }
+
   Future<void> _loadCollections() async {
     final shouldShowLoading =
         _collections.isEmpty && _recentFiles.isEmpty && !_isLoading;
@@ -417,19 +496,33 @@ class _HomePageState extends UploaderPageState<HomePage>
         });
       }
 
-      final collections = await CollectionService.instance.getCollections();
+      var collections = await CollectionService.instance.getCollections();
       await _loadRecentFiles(collections);
+
+      // If collections are empty and first sync is complete, ensure default
+      // collections are created. This handles the case where default collections
+      // setup was skipped during initialization due to the master key not being
+      // available yet.
+      final hasCompletedFirstSync =
+          CollectionService.instance.hasCompletedFirstSync();
+      if (collections.isEmpty && hasCompletedFirstSync) {
+        _logger.info("No collections found after sync, setting up defaults");
+        await CollectionService.instance.setupDefaultCollections();
+        // Reload collections after setup
+        collections = await CollectionService.instance.getCollections();
+        await _loadRecentFiles(collections);
+      }
 
       final sortedCollections =
           CollectionSortUtil.getSortedCollections(collections);
 
       if (mounted) {
         setState(() {
-          homeCollections = getOnEnteCollections(sortedCollections);
           _collections = sortedCollections;
           _filteredCollections = _filterOutUncategorized(sortedCollections);
           _filteredFiles = _recentFiles;
           _isLoading = false;
+          _hasCompletedInitialLoad = hasCompletedFirstSync;
         });
       }
     } catch (error) {
@@ -437,6 +530,8 @@ class _HomePageState extends UploaderPageState<HomePage>
         setState(() {
           _error = 'Error fetching collections: $error';
           _isLoading = false;
+          _hasCompletedInitialLoad =
+              CollectionService.instance.hasCompletedFirstSync();
         });
       }
     }
@@ -504,96 +599,121 @@ class _HomePageState extends UploaderPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     final colorScheme = getEnteColorScheme(context);
-    return PopScope(
-      canPop: !isSearchActive && !_isSettingsOpen,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) {
-          return;
-        }
+    return UserDetailsStateWidget(
+      child: ListenableBuilder(
+        listenable: _selectedFiles,
+        builder: (context, _) {
+          final hasSelection = _selectedFiles.files.isNotEmpty;
+          return PopScope(
+            canPop: !isSearchActive && !_isSettingsOpen && !hasSelection,
+            onPopInvokedWithResult: (didPop, result) async {
+              if (didPop) {
+                return;
+              }
 
-        if (isSearchActive) {
-          _handleClearSearch();
-          return;
-        }
+              if (hasSelection) {
+                _selectedFiles.clearAll();
+                return;
+              }
 
-        if (_isSettingsOpen) {
-          scaffoldKey.currentState!.closeDrawer();
-          return;
-        }
-      },
-      child: KeyboardListener(
-        focusNode: FocusNode(),
-        onKeyEvent: handleKeyEvent,
-        child: Scaffold(
-          key: scaffoldKey,
-          backgroundColor: colorScheme.backgroundBase,
-          drawer: Drawer(
-            width: 428,
-            backgroundColor: colorScheme.backgroundBase,
-            child: _settingsPage,
-          ),
-          drawerEnableOpenDragGesture: !Platform.isAndroid,
-          onDrawerChanged: (isOpened) => _isSettingsOpen = isOpened,
-          appBar: CustomLockerAppBar(
-            scaffoldKey: scaffoldKey,
-            isSearchActive: isSearchActive,
-            searchController: searchController,
-            searchFocusNode: _searchFocusNode,
-            onSearchFocused: _handleSearchFocused,
-            onClearSearch: _handleClearSearch,
-            onSearchChanged: _handleSearchChange,
-          ),
-          body: _buildBody(),
-          floatingActionButton: isSearchActive
-              ? null
-              : FloatingActionButton(
-                  onPressed: _openSavePage,
-                  shape: const CircleBorder(),
-                  backgroundColor: colorScheme.primary700,
-                  child: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedPlusSign,
-                    color: Colors.white,
-                  ),
+              if (isSearchActive) {
+                _handleClearSearch();
+                return;
+              }
+
+              if (_isSettingsOpen) {
+                scaffoldKey.currentState!.closeDrawer();
+                return;
+              }
+            },
+            child: KeyboardListener(
+              focusNode: FocusNode(),
+              onKeyEvent: handleKeyEvent,
+              child: Scaffold(
+                key: scaffoldKey,
+                backgroundColor: colorScheme.backgroundBase,
+                drawer: Drawer(
+                  width: 428,
+                  backgroundColor: colorScheme.backgroundBase,
+                  child: _settingsPage,
                 ),
-        ),
+                drawerEnableOpenDragGesture: true,
+                onDrawerChanged: (isOpened) => _isSettingsOpen = isOpened,
+                appBar: CustomLockerAppBar(
+                  scaffoldKey: scaffoldKey,
+                  isSearchActive: isSearchActive,
+                  isSyncing: !_hasCompletedInitialLoad || _isLoading,
+                  searchController: searchController,
+                  searchFocusNode: _searchFocusNode,
+                  onSearchFocused: _handleSearchFocused,
+                  onClearSearch: _handleClearSearch,
+                  onSearchChanged: _handleSearchChange,
+                ),
+                body: Stack(
+                  children: [
+                    _buildBody(),
+                    ValueListenableBuilder<List<EnteFile>>(
+                      valueListenable: _displayedFilesNotifier,
+                      builder: (context, displayedFiles, _) {
+                        return FileSelectionOverlayBar(
+                          selectedFiles: _selectedFiles,
+                          files: displayedFiles.isNotEmpty
+                              ? displayedFiles
+                              : _recentFiles,
+                          scrollController: _scrollController,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                floatingActionButton: isSearchActive
+                    ? null
+                    : ListenableBuilder(
+                        listenable: _selectedFiles,
+                        builder: (context, _) {
+                          if (_selectedFiles.files.isNotEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return FloatingActionButton(
+                            onPressed: _openSavePage,
+                            shape: const CircleBorder(),
+                            backgroundColor: colorScheme.primary700,
+                            elevation: 0,
+                            child: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedPlusSign,
+                              color: Colors.white,
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
-    }
-
     if (_error != null) {
-      return SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height - 200,
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.error_outline,
-                  color: Colors.red,
-                  size: 64,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => _loadCollections(),
-                  child: Text(context.l10n.retry),
-                ),
-              ],
-            ),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              EmptyStateWidget(
+                assetPath: 'assets/empty_state.png',
+                title: context.l10n.somethingWentWrong,
+                subtitle: _error!,
+                showBorder: false,
+              ),
+              const SizedBox(height: 20),
+              GradientButton(
+                onTap: _loadCollections,
+                text: context.l10n.retry,
+              ),
+            ],
           ),
         ),
       );
@@ -622,79 +742,38 @@ class _HomePageState extends UploaderPageState<HomePage>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scrollBottomPadding =
-            MediaQuery.of(context).padding.bottom + 120.0;
+        final scrollBottomPadding = MediaQuery.of(context).padding.bottom + 120;
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.only(
-            left: 16.0,
-            right: 16.0,
-            top: 16.0,
-            bottom: scrollBottomPadding,
-          ),
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ..._buildCollectionSection(
-                  title: context.l10n.collections,
-                  collections: homeCollections,
-                  viewType: UISectionType.homeCollections,
+        return _recentFiles.isEmpty
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0),
+                  child: HomeEmptyStateWidget(),
                 ),
-                _buildRecentsSection(),
-              ],
-            ),
-          ),
-        );
+              )
+            : SingleChildScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.only(
+                  left: 16.0,
+                  right: 16.0,
+                  top: 32.0,
+                  bottom: scrollBottomPadding,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RecentsSectionWidget(
+                      collections: _filterOutUncategorized(_collections),
+                      recentFiles: _recentFiles,
+                      selectedFiles: _selectedFiles,
+                      displayedFilesNotifier: _displayedFilesNotifier,
+                    ),
+                  ],
+                ),
+              );
       },
     );
-  }
-
-  Widget _buildRecentsSection() {
-    if (_recentFiles.isEmpty) {
-      return const HomeEmptyStateWidget();
-    }
-    return RecentsSectionWidget(
-      collections: _filterOutUncategorized(_collections),
-      recentFiles: _recentFiles,
-    );
-  }
-
-  List<Widget> _buildCollectionSection({
-    required String title,
-    required List<Collection> collections,
-    required UISectionType viewType,
-  }) {
-    final colorScheme = getEnteColorScheme(context);
-    return [
-      SectionOptions(
-        SectionTitle(title: title),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => AllCollectionsPage(
-                viewType: viewType,
-                selectedCollections: _selectedCollections,
-              ),
-            ),
-          );
-        },
-        trailingWidget: IconButtonWidget(
-          icon: Icons.chevron_right,
-          iconButtonType: IconButtonType.secondary,
-          iconColor: colorScheme.textBase,
-        ),
-      ),
-      const SizedBox(height: 12),
-      CollectionFlexGridViewWidget(
-        collections: collections,
-      ),
-      const SizedBox(height: 24),
-    ];
   }
 
   void _openSavePage() {

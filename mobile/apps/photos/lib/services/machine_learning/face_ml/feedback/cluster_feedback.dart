@@ -1,7 +1,9 @@
+import "dart:async";
 import 'dart:developer' as dev show log;
 import "dart:math" show Random, min;
 
 import "package:computer/computer.dart";
+import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:flutter/foundation.dart";
 import "package:logging/logging.dart";
 import "package:ml_linalg/linalg.dart";
@@ -9,7 +11,6 @@ import "package:photos/core/event_bus.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/db/ml/db.dart";
 import "package:photos/events/people_changed_event.dart";
-import "package:photos/extensions/stop_watch.dart";
 import "package:photos/generated/protos/ente/common/vector.pb.dart";
 import "package:photos/models/base/id.dart";
 import "package:photos/models/file/file.dart";
@@ -140,6 +141,27 @@ class ClusterFeedbackService<T> {
     PersonEntity p,
   ) async {
     try {
+      Future<void>? manualAssignmentUpdate;
+      // Get file IDs being removed
+      final fileIDsToRemove =
+          files.map((file) => file.uploadedFileID).whereType<int>().toSet();
+
+      // Check for manually assigned files to remove
+      final manualFileIDs = p.data.manuallyAssigned.toSet();
+      final manualToRemove = manualFileIDs.intersection(fileIDsToRemove);
+      if (manualToRemove.isNotEmpty) {
+        _logger.info(
+          'Removing ${manualToRemove.length} manually assigned files from person ${p.remoteID}',
+        );
+        final updatedManual = manualFileIDs.difference(manualToRemove).toList();
+        final updatedPerson = p.copyWith(
+          data: p.data.copyWith(manuallyAssigned: updatedManual),
+        );
+        manualAssignmentUpdate = PersonService.instance.updatePerson(
+          updatedPerson,
+        );
+      }
+
       // Get the relevant faces to be removed
       final faceIDs = await mlDataDB
           .getFaceIDsForPerson(p.remoteID)
@@ -148,12 +170,28 @@ class ClusterFeedbackService<T> {
         final fileID = getFileIdFromFaceId<int>(faceID);
         return files.any((file) => file.uploadedFileID == fileID);
       });
-      final embeddings = await mlDataDB.getFaceEmbeddingMapForFaces(faceIDs);
 
-      if (faceIDs.isEmpty || embeddings.isEmpty) {
+      // If no faces to remove (might have been only manually assigned files)
+      if (faceIDs.isEmpty) {
+        if (manualAssignmentUpdate != null) {
+          await manualAssignmentUpdate;
+        }
+        if (manualToRemove.isNotEmpty) {
+          Bus.instance.fire(PeopleChangedEvent());
+        } else {
+          _logger.warning(
+            'No faces or manually assigned files found for person ${p.remoteID} that match the given files',
+          );
+        }
+        return;
+      }
+
+      final embeddings = await mlDataDB.getFaceEmbeddingMapForFaces(faceIDs);
+      if (embeddings.isEmpty) {
         _logger.severe(
-          'No faces or embeddings found for person ${p.remoteID} that match the given files',
+          'No embeddings found for faces $faceIDs',
         );
+        Bus.instance.fire(PeopleChangedEvent());
         return;
       }
 
@@ -187,6 +225,10 @@ class ClusterFeedbackService<T> {
       // Update remote so new sync does not undo this change
       await PersonService.instance
           .removeFacesFromPerson(person: p, faceIDs: faceIDs.toSet());
+
+      if (manualAssignmentUpdate != null) {
+        await manualAssignmentUpdate;
+      }
 
       Bus.instance.fire(PeopleChangedEvent());
       return;
@@ -451,7 +493,7 @@ class ClusterFeedbackService<T> {
         await _getFastSuggestions(
       p,
       personClusterID,
-      0.24,
+      PersonService.autoMergeThreshold,
     );
 
     if (suggestions.isEmpty) {

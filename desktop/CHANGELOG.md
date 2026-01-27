@@ -1,9 +1,26 @@
 # CHANGELOG
 
-## v1.7.16 (unreleased)
+## v1.7.18 (unreleased)
+
+- Hide shared albums (remove internal flag).
+- .
+
+## v1.7.17
+
+- Map view.
+- Manually tag people in photos.
+- Album admins can now remove photos added by collaborators.
+- Viewers and collaborators can see and copy public links.
+- Free users can now create public links (device limit of 5).
+
+## v1.7.16
 
 - Support Greek translations.
-- .
+- Ability to terminate sessions on other devices.
+- Quick access for search: Ctrl/Cmd + K.
+- Search now shows settings.
+- Ability to pin people.
+- Ability to add a photo to an album from the photo viewer menu.
 
 ## v1.7.15
 

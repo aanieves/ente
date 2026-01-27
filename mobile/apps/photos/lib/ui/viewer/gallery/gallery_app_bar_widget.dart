@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:ente_pure_utils/ente_pure_utils.dart';
 import "package:flutter/cupertino.dart";
 import "package:flutter/foundation.dart";
 import 'package:flutter/material.dart';
@@ -60,8 +61,6 @@ import "package:photos/ui/viewer/location/edit_location_sheet.dart";
 import 'package:photos/utils/dialog_util.dart';
 import "package:photos/utils/file_download_util.dart";
 import 'package:photos/utils/magic_util.dart';
-import 'package:photos/utils/navigation_util.dart';
-import 'package:photos/utils/standalone/data.dart';
 import "package:uuid/uuid.dart";
 
 class GalleryAppBarWidget extends StatefulWidget {
@@ -95,6 +94,7 @@ enum AlbumPopupAction {
   ownedArchive,
   sharedArchive,
   ownedHide,
+  sharedHide,
   playOnTv,
   autoAddPhotos,
   sort,
@@ -103,6 +103,7 @@ enum AlbumPopupAction {
   setCover,
   addPhotos,
   pinAlbum,
+  shareePinAlbum,
   removeLink,
   cleanUncategorized,
   downloadAlbum,
@@ -601,6 +602,19 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
         ),
       if (galleryType == GalleryType.sharedCollection)
         EntePopupMenuItem(
+          widget.collection!.hasShareePinned()
+              ? AppLocalizations.of(context).unpinAlbum
+              : AppLocalizations.of(context).pinAlbum,
+          value: AlbumPopupAction.shareePinAlbum,
+          iconWidget: widget.collection!.hasShareePinned()
+              ? const Icon(CupertinoIcons.pin_slash)
+              : Transform.rotate(
+                  angle: 45 * math.pi / 180,
+                  child: const Icon(CupertinoIcons.pin),
+                ),
+        ),
+      if (galleryType == GalleryType.sharedCollection)
+        EntePopupMenuItem(
           widget.collection!.hasShareeArchived()
               ? AppLocalizations.of(context).unarchiveAlbum
               : AppLocalizations.of(context).archiveAlbum,
@@ -608,6 +622,17 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
           icon: widget.collection!.hasShareeArchived()
               ? Icons.unarchive
               : Icons.archive_outlined,
+        ),
+      if (galleryType == GalleryType.sharedCollection &&
+          flagService.internalUser)
+        EntePopupMenuItem(
+          widget.collection!.hasShareeHidden()
+              ? AppLocalizations.of(context).unhide
+              : AppLocalizations.of(context).hide,
+          value: AlbumPopupAction.sharedHide,
+          icon: widget.collection!.hasShareeHidden()
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
         ),
       if (galleryType == GalleryType.sharedCollection)
         EntePopupMenuItem(
@@ -651,6 +676,13 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
               widget.collection!.isPinned ? 0 : 1,
             );
             if (mounted) setState(() {});
+          } else if (value == AlbumPopupAction.shareePinAlbum) {
+            await updateShareeOrder(
+              context,
+              widget.collection!,
+              widget.collection!.hasShareePinned() ? 0 : 1,
+            );
+            if (mounted) setState(() {});
           } else if (value == AlbumPopupAction.ownedArchive) {
             await archiveOrUnarchive();
           } else if (value == AlbumPopupAction.ownedHide) {
@@ -683,6 +715,23 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                 hasShareeArchived ? archiveVisibility : visibleVisibility;
             final int newVisiblity =
                 hasShareeArchived ? visibleVisibility : archiveVisibility;
+
+            await changeCollectionVisibility(
+              context,
+              collection: widget.collection!,
+              newVisibility: newVisiblity,
+              prevVisibility: prevVisiblity,
+              isOwner: false,
+            );
+            if (mounted) {
+              setState(() {});
+            }
+          } else if (value == AlbumPopupAction.sharedHide) {
+            final hasShareeHidden = widget.collection!.hasShareeHidden();
+            final int prevVisiblity =
+                hasShareeHidden ? hiddenVisibility : visibleVisibility;
+            final int newVisiblity =
+                hasShareeHidden ? visibleVisibility : hiddenVisibility;
 
             await changeCollectionVisibility(
               context,
@@ -905,10 +954,8 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
       }
       final int? userID = Configuration.instance.getUserID();
       final bool isOwner = userID == collection.owner.id;
-      final bool enableAdminRole = flagService.enableAdminRole;
       final CollectionParticipantRole role = collection.getRole(userID ?? -1);
-      final bool isAdmin =
-          enableAdminRole && role == CollectionParticipantRole.admin;
+      final bool isAdmin = role == CollectionParticipantRole.admin;
       final bool canManageParticipants = isOwner || isAdmin;
       if (canManageParticipants) {
         final bool shouldOpenManageLink =

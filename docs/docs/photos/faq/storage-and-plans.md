@@ -56,6 +56,10 @@ Ente provides several tools to help you optimize both your device storage and cl
 - Use ML to find visually similar (but not identical) photos
 - Keep only the best shots and delete the rest
 
+**View and delete large files:**
+
+- Identify and delete the largest files taking up storage space
+
 Learn more in the [Storage optimization guide](/photos/features/albums-and-organization/storage-optimization).
 
 ### Do items in trash count against my storage? {#trash-storage-count}
@@ -94,6 +98,10 @@ We offer:
 - **Monthly and annual billing**: Annual plans offer better value
 - **Family plans**: Share your storage with up to 5 family members
 
+### Does Ente offer regional pricing? {#regional-pricing}
+
+No. We keep a single price globally because our infrastructure and payment costs are billed to us in USD/EUR and remain constant across regions. This helps us maintain predictable, sustainable pricing for everyone. If our cost structure changes in the future, we will reassess and update our pricing fairly.
+
 ### Is there a forever-free plan? {#free-plan}
 
 Yes, we offer 10 GB of storage for free, forever.
@@ -102,7 +110,6 @@ Yes, we offer 10 GB of storage for free, forever.
 
 On the free plan, you cannot:
 
-- Share albums or create public links
 - Set up family plans
 
 All other features work on the free plan, including:
@@ -111,8 +118,9 @@ All other features work on the free plan, including:
 - End-to-end encryption
 - Map view
 - Machine learning (face recognition, magic search)
+- Creating /receiving shared albums
+- Public links (device limit of 5)
 - Background sync
-- Receiving shared albums from others
 
 ### Is there an x GB plan? {#specific-plan-size}
 
@@ -368,7 +376,7 @@ We support **annual** subscriptions over PayPal.
 
 ### Does Ente accept crypto payments? {#crypto-payment}
 
-Yes! We accept the following cryptocurrencies:
+Yes! We support _annual plans_ with crypto payments and accept the following cryptocurrencies:
 
 - **Bitcoin** (BTC)
 - **Ethereum** (ETH)

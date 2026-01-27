@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
+	"errors"
 	"fmt"
 	"golang.org/x/net/idna"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 
 	public2 "github.com/ente-io/museum/pkg/controller/public"
 	"github.com/ente-io/museum/pkg/repo/public"
+	socialrepo "github.com/ente-io/museum/pkg/repo/social"
 
 	"github.com/ente-io/museum/ente"
 	"github.com/ente-io/museum/pkg/controller"
@@ -38,10 +41,12 @@ type CollectionLinkMiddleware struct {
 	CollectionLinkRepo   *public.CollectionLinkRepo
 	PublicCollectionCtrl *public2.CollectionLinkController
 	CollectionRepo       *repo.CollectionRepository
+	AnonUsersRepo        *socialrepo.AnonUsersRepository
 	Cache                *cache.Cache
 	BillingCtrl          *controller.BillingController
 	DiscordController    *discord.DiscordController
 	RemoteStoreRepo      *remotestore.Repository
+	AnonIdentitySecret   []byte
 }
 
 // Authenticate returns a middle ware that extracts the `X-Auth-Access-Token`
@@ -72,10 +77,15 @@ func (m *CollectionLinkMiddleware) Authenticate(urlSanitizer func(_ *gin.Context
 				return
 			}
 			// validate if user still has active paid subscription
-			if err = m.validateOwnersSubscription(c, publicCollectionSummary.CollectionID); err != nil {
+			isFreeUser, err := m.validateOwnersSubscription(c, publicCollectionSummary.CollectionID)
+			if err != nil {
 				logrus.WithError(err).Warn("failed to verify active paid subscription")
 				c.AbortWithStatusJSON(http.StatusGone, gin.H{"error": "no active subscription"})
 				return
+			}
+			// Override device limit to 5 for free users
+			if isFreeUser {
+				publicCollectionSummary.DeviceLimit = public2.FreeUserDeviceLimit
 			}
 
 			// validate device limit
@@ -113,25 +123,55 @@ func (m *CollectionLinkMiddleware) Authenticate(urlSanitizer func(_ *gin.Context
 			m.Cache.Set(cacheKey, publicCollectionSummary, cache.DefaultExpiration)
 		}
 
-		c.Set(auth.PublicAccessKey, ente.PublicAccessContext{
-			ID:           publicCollectionSummary.ID,
-			IP:           clientIP,
-			UserAgent:    userAgent,
-			CollectionID: publicCollectionSummary.CollectionID,
-		})
+		publicCtx := ente.PublicAccessContext{
+			ID:            publicCollectionSummary.ID,
+			IP:            clientIP,
+			UserAgent:     userAgent,
+			CollectionID:  publicCollectionSummary.CollectionID,
+			EnableComment: publicCollectionSummary.EnableComment,
+		}
+		c.Set(auth.PublicAccessKey, publicCtx)
+
+		if err := m.attachAnonIdentity(c, publicCtx.CollectionID); err != nil {
+			status := http.StatusInternalServerError
+			switch {
+			case errors.Is(err, ente.ErrAuthenticationRequired):
+				status = http.StatusUnauthorized
+			case errors.Is(err, ente.ErrPermissionDenied):
+				status = http.StatusForbidden
+			case errors.Is(err, ente.ErrBadRequest):
+				status = http.StatusBadRequest
+			}
+			c.AbortWithStatusJSON(status, gin.H{"error": err.Error()})
+			return
+		}
+
 		c.Next()
 	}
 }
-func (m *CollectionLinkMiddleware) validateOwnersSubscription(c *gin.Context, cID int64) error {
+
+// validateOwnersSubscription checks if the owner has an active subscription.
+// Returns (isFreeUser, error) where isFreeUser is true if user is on free plan but has active subscription.
+func (m *CollectionLinkMiddleware) validateOwnersSubscription(c *gin.Context, cID int64) (bool, error) {
 	userID, err := m.CollectionRepo.GetOwnerID(cID)
 	if err != nil {
-		return stacktrace.Propagate(err, "")
+		return false, stacktrace.Propagate(err, "")
 	}
-	err = m.BillingCtrl.HasActiveSelfOrFamilySubscription(userID, false)
+
+	isFreeUser := false
+	err = m.BillingCtrl.HasActiveSelfOrFamilySubscription(userID, true)
 	if err != nil {
-		return stacktrace.Propagate(err, "failed to validate owners subscription")
+		if !errors.Is(err, ente.ErrSharingDisabledForFreeAccounts) {
+			return false, stacktrace.Propagate(err, "failed to validate owners subscription")
+		}
+		isFreeUser = true
+		// Free user - check if they have active subscription (not expired)
+		if err = m.BillingCtrl.HasActiveSelfOrFamilySubscription(userID, false); err != nil {
+			return false, stacktrace.Propagate(err, "failed to validate owners subscription")
+		}
 	}
-	return m.validateOrigin(c, userID)
+
+	return isFreeUser, m.validateOrigin(c, userID)
 }
 
 func (m *CollectionLinkMiddleware) isDeviceLimitReached(ctx context.Context,
@@ -210,7 +250,6 @@ func (m *CollectionLinkMiddleware) validateOrigin(c *gin.Context, ownerID int64)
 	}
 	if domain == nil || *domain == "" {
 		logger.Warn("domainNotConfigured")
-		m.DiscordController.NotifyPotentialAbuse(alertMessage + " - domainNotConfigured")
 		return ente.NewPermissionDeniedError("no custom domain configured")
 	}
 	parse, err := url.Parse(origin)
@@ -239,6 +278,38 @@ func (m *CollectionLinkMiddleware) validateOrigin(c *gin.Context, ownerID int64)
 		// custom domains.
 		// return ente.NewPermissionDeniedError("unknown custom domain")
 	}
+	return nil
+}
+
+func (m *CollectionLinkMiddleware) attachAnonIdentity(c *gin.Context, collectionID int64) error {
+	if len(m.AnonIdentitySecret) == 0 {
+		return nil
+	}
+	token := strings.TrimSpace(c.GetHeader("X-Anon-User-Token"))
+	if token == "" {
+		return nil
+	}
+	claim, err := ente.ParseAnonymousIdentityToken(m.AnonIdentitySecret, token)
+	if err != nil {
+		return stacktrace.Propagate(err, "")
+	}
+	anonID := claim.Subject
+	if anonID == "" {
+		return ente.ErrAuthenticationRequired
+	}
+	if m.AnonUsersRepo != nil {
+		anonUser, err := m.AnonUsersRepo.GetByID(c, anonID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ente.ErrAuthenticationRequired
+			}
+			return stacktrace.Propagate(err, "")
+		}
+		if anonUser.CollectionID != collectionID {
+			return ente.ErrPermissionDenied
+		}
+	}
+	auth.SetPublicAnonUserID(c, anonID)
 	return nil
 }
 

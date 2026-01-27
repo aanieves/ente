@@ -7,6 +7,49 @@ description: Release notes of recent updates to Ente Photos mobile and desktop a
 
 A short summary list of changes to the Ente Photos mobile and desktop apps. For a more descriptive list with screenshots and blog post links, see the [news](https://ente.io/news).
 
+## v1.7.17 (desktop) - Dec 2025
+
+- Map view.
+- Manually tag people in photos.
+- Album admins can now remove photos added by collaborators.
+- Viewers and collaborators can see and copy public links.
+- Free users can now create public links (device limit of 5).
+
+## v1.2.31 (mobile) - Dec 2025
+
+- Rituals
+- Manually tag people
+- Public links for everyone
+- Shared albums pinning
+- New favorite icon
+
+## v1.2.28 (mobile) - Dec 2025
+
+- Ability to pin people
+- Hide people from memories
+- Fresh QR code designs for links
+- Performance improvements on Rewind
+- Setting to disable Swipe to Select
+
+## v1.7.16 (desktop) - Nov 2025
+
+- Support Greek translations.
+- Ability to terminate sessions on other devices.
+- Quick access for search: Ctrl/Cmd + K.
+- Search now shows settings.
+- Ability to pin people.
+- Ability to add a photo to an album from the photo viewer menu.
+
+## v1.2.20 (mobile) - Nov 2025
+
+- Move Add button to top in Albums, Contacts, and Location Tags screens for easier access
+- Add full scrollable overview of people in the person edit page for easier merging of people
+- Enable select all functionality in shared album date headers
+- Update "Send Link" feature to share only link text instead of image
+- Improve the scroll position behavior in the similar images page
+- Fix OCR for HEIC files on Android
+- Fix continuous loading in map view when no images have location data
+
 ## v1.2.18 (mobile) - Nov 2025
 
 - **Jump to date** - See surrounding photos for any photo by selecting the jump to date option in the file's info pane.

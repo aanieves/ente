@@ -11,19 +11,21 @@ import {
     isSaveComplete,
     type SaveGroup,
 } from "ente-gallery/components/utils/save-groups";
-import { sortFiles } from "ente-gallery/utils/file";
 import type { Collection } from "ente-media/collection";
-import type { EnteFile } from "ente-media/file";
 import {
     GalleryBarImpl,
     type GalleryBarImplProps,
 } from "ente-new/photos/components/gallery/BarImpl";
+import {
+    GalleryItemsHeaderAdapter,
+    GalleryItemsSummary,
+} from "ente-new/photos/components/gallery/ListHeader";
 import { PeopleHeader } from "ente-new/photos/components/gallery/PeopleHeader";
-import type { CollectionSummary } from "ente-new/photos/services/collection-summary";
 import {
     collectionsSortBy,
     haveOnlySystemCollections,
     PseudoCollectionID,
+    sortCollectionSummaries,
     type CollectionsSortBy,
     type CollectionSummaries,
 } from "ente-new/photos/services/collection-summary";
@@ -48,11 +50,23 @@ type GalleryBarAndListHeaderProps = Omit<
      */
     shouldHide: boolean;
     barCollectionSummaries: CollectionSummaries;
-    activeCollection: Collection;
+    activeCollection: Collection | undefined;
     setActiveCollectionID: (collectionID: number) => void;
     setFileListHeader: (header: FileListHeaderOrFooter) => void;
     saveGroups: SaveGroup[];
-} & Pick<CollectionHeaderProps, "onRemotePull" | "onAddSaveGroup"> &
+} & Pick<
+        CollectionHeaderProps,
+        | "onRemotePull"
+        | "onAddSaveGroup"
+        | "onMarkTempDeleted"
+        | "onAddFileToCollection"
+        | "onRemoteFilesPull"
+        | "onVisualFeedback"
+        | "fileNormalCollectionIDs"
+        | "collectionNameByID"
+        | "onSelectCollection"
+        | "onSelectPerson"
+    > &
     Pick<
         CollectionShareProps,
         "user" | "emailByUserID" | "shareSuggestionEmails" | "setBlockingLoad"
@@ -95,6 +109,13 @@ export const GalleryBarAndListHeader: React.FC<
     shareSuggestionEmails,
     onRemotePull,
     onAddSaveGroup,
+    onMarkTempDeleted,
+    onAddFileToCollection,
+    onRemoteFilesPull,
+    onVisualFeedback,
+    fileNormalCollectionIDs,
+    collectionNameByID,
+    onSelectCollection,
     onSelectPerson,
     setFileListHeader,
 }) => {
@@ -121,7 +142,7 @@ export const GalleryBarAndListHeader: React.FC<
             sortCollectionSummaries(
                 [...toShowCollectionSummaries.values()],
                 collectionsSortBy,
-            ),
+            ).sort((a, b) => b.sortPriority - a.sortPriority),
         [collectionsSortBy, toShowCollectionSummaries],
     );
 
@@ -135,9 +156,12 @@ export const GalleryBarAndListHeader: React.FC<
     useEffect(() => {
         if (shouldHide) return;
 
+        const collectionSummary = toShowCollectionSummaries.get(
+            activeCollectionID!,
+        );
         setFileListHeader({
             component:
-                mode != "people" ? (
+                mode != "people" && activeCollection ? (
                     <CollectionHeader
                         {...{
                             activeCollection,
@@ -145,13 +169,26 @@ export const GalleryBarAndListHeader: React.FC<
                             isActiveCollectionDownloadInProgress,
                             onRemotePull,
                             onAddSaveGroup,
+                            onMarkTempDeleted,
+                            onAddFileToCollection,
+                            onRemoteFilesPull,
+                            onVisualFeedback,
+                            fileNormalCollectionIDs,
+                            collectionNameByID,
+                            onSelectCollection,
+                            onSelectPerson,
                         }}
-                        collectionSummary={
-                            toShowCollectionSummaries.get(activeCollectionID!)!
-                        }
+                        collectionSummary={collectionSummary!}
                         onCollectionShare={showCollectionShare}
                         onCollectionCast={showCollectionCast}
                     />
+                ) : mode != "people" && collectionSummary ? (
+                    <GalleryItemsHeaderAdapter>
+                        <GalleryItemsSummary
+                            name={collectionSummary.name}
+                            fileCount={collectionSummary.fileCount}
+                        />
+                    </GalleryItemsHeaderAdapter>
                 ) : activePerson ? (
                     <PeopleHeader
                         person={activePerson}
@@ -167,11 +204,22 @@ export const GalleryBarAndListHeader: React.FC<
         shouldHide,
         mode,
         toShowCollectionSummaries,
+        activeCollection,
         activeCollectionID,
         isActiveCollectionDownloadInProgress,
         activePerson,
         showCollectionShare,
         showCollectionCast,
+        onRemotePull,
+        onAddSaveGroup,
+        onMarkTempDeleted,
+        onAddFileToCollection,
+        onRemoteFilesPull,
+        onVisualFeedback,
+        fileNormalCollectionIDs,
+        collectionNameByID,
+        onSelectCollection,
+        onSelectPerson,
         // TODO: Cluster
         // This causes a loop since it is an array dep
         // people,
@@ -212,24 +260,28 @@ export const GalleryBarAndListHeader: React.FC<
                 isInHiddenSection={mode == "hidden-albums"}
                 onRemotePull={onRemotePull}
             />
-            <CollectionShare
-                {...collectionShareVisibilityProps}
-                collectionSummary={
-                    toShowCollectionSummaries.get(activeCollectionID!)!
-                }
-                collection={activeCollection}
-                {...{
-                    user,
-                    emailByUserID,
-                    shareSuggestionEmails,
-                    setBlockingLoad,
-                    onRemotePull,
-                }}
-            />
-            <AlbumCastDialog
-                {...collectionCastVisibilityProps}
-                collection={activeCollection}
-            />
+            {activeCollection && (
+                <>
+                    <CollectionShare
+                        {...collectionShareVisibilityProps}
+                        collectionSummary={
+                            toShowCollectionSummaries.get(activeCollectionID!)!
+                        }
+                        collection={activeCollection}
+                        {...{
+                            user,
+                            emailByUserID,
+                            shareSuggestionEmails,
+                            setBlockingLoad,
+                            onRemotePull,
+                        }}
+                    />
+                    <AlbumCastDialog
+                        {...collectionCastVisibilityProps}
+                        collection={activeCollection}
+                    />
+                </>
+            )}
         </>
     );
 };
@@ -254,42 +306,4 @@ const useCollectionsSortByLocalState = (initialValue: CollectionsSortBy) => {
     };
 
     return [value, setter] as const;
-};
-
-const sortCollectionSummaries = (
-    collectionSummaries: CollectionSummary[],
-    by: CollectionsSortBy,
-) =>
-    collectionSummaries
-        .sort((a, b) => {
-            switch (by) {
-                case "name":
-                    return a.name.localeCompare(b.name);
-                case "creation-time-asc":
-                    return (
-                        -1 *
-                        compareCollectionsLatestFile(b.latestFile, a.latestFile)
-                    );
-                case "updation-time-desc":
-                    return (b.updationTime ?? 0) - (a.updationTime ?? 0);
-            }
-        })
-        .sort((a, b) => b.sortPriority - a.sortPriority);
-
-const compareCollectionsLatestFile = (
-    first: EnteFile | undefined,
-    second: EnteFile | undefined,
-) => {
-    if (!first) {
-        return 1;
-    } else if (!second) {
-        return -1;
-    } else {
-        const sortedFiles = sortFiles([first, second]);
-        if (sortedFiles[0]?.id !== first.id) {
-            return 1;
-        } else {
-            return -1;
-        }
-    }
 };

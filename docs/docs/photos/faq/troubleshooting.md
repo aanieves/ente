@@ -226,7 +226,7 @@ The app will detect and skip already uploaded items, so you can safely drag and 
 
 ### Why are my photo thumbnails missing or incorrect? {#thumbnails}
 
-If thumbnails aren't generating properly, the most common cause is browser security settings blocking canvas access.
+When photos are uploaded on the web app, the most common cause of thumbnails not generating properly is browser security settings blocking canvas access.
 
 **Firefox users:** If you have "block canvas fingerprinting" enabled (`privacy.resistFingerprinting` set to true in `about:config`), Firefox will prevent the app from generating thumbnails.
 
@@ -242,6 +242,18 @@ If thumbnails aren't generating properly, the most common cause is browser secur
 3. Re-upload the files
 
 Ente will automatically skip files that have already been uploaded, so you can drag and drop the original folder again after removing the files without thumbnails.
+
+If the browser settings cannot be changed, we recommend uploading files through the desktop app.
+
+### Why do I get "system error number 13" during ML indexing on Windows? {#windows-ml-indexing-error-13}
+
+If you see "system error number 13" errors in your logs during ML indexing, this is usually caused by Windows roaming profiles preventing access to the ML model files in `%APPDATA%\ente\models\`.
+
+**Solution:**
+
+Switch to a local profile, or exclude `%APPDATA%\ente\models\` from roaming sync. Contact your IT administrator if you're on a domain-joined computer.
+
+After making changes, quit the app completely, log out, and log back in to restart the ML pipeline.
 
 ### Why aren't my watch folders syncing? {#watch-folders-troubleshooting}
 

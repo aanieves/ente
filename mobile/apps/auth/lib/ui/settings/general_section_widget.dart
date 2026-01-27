@@ -9,13 +9,14 @@ import 'package:ente_auth/theme/ente_theme.dart';
 import 'package:ente_auth/ui/components/captioned_text_widget.dart';
 import 'package:ente_auth/ui/components/expandable_menu_item_widget.dart';
 import 'package:ente_auth/ui/components/menu_item_widget.dart';
+import 'package:ente_auth/ui/settings/app_icon_selection_screen.dart';
 import 'package:ente_auth/ui/settings/common_settings.dart';
 import 'package:ente_auth/ui/settings/language_picker.dart';
-import 'package:ente_auth/utils/navigation_util.dart';
-import 'package:ente_auth/utils/platform_util.dart';
+import 'package:ente_auth/utils/navigation_util.dart' as auth_nav;
 import 'package:ente_auth/utils/toast_util.dart';
 import 'package:ente_events/event_bus.dart';
 import 'package:ente_logging/logging.dart';
+import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:ente_ui/components/toggle_switch_widget.dart';
 import 'package:flutter/material.dart';
 
@@ -52,7 +53,7 @@ class _AdvancedSectionWidgetState extends State<AdvancedSectionWidget> {
           onTap: () async {
             final locale = (await getLocale())!;
             // ignore: unawaited_futures
-            routeToPage(
+            auth_nav.routeToPage(
               context,
               LanguageSelectorPage(
                 appSupportedLocales,
@@ -66,6 +67,24 @@ class _AdvancedSectionWidgetState extends State<AdvancedSectionWidget> {
           },
         ),
         sectionOptionSpacing,
+        if (Platform.isIOS || Platform.isAndroid) ...[
+          MenuItemWidget(
+            captionedTextWidget: CaptionedTextWidget(
+              title: l10n.appIcon,
+            ),
+            pressedColor: getEnteColorScheme(context).fillFaint,
+            trailingIcon: Icons.chevron_right_outlined,
+            trailingIconIsMuted: true,
+            onTap: () async {
+              // ignore: unawaited_futures
+              auth_nav.routeToPage(
+                context,
+                const AppIconSelectionScreen(),
+              );
+            },
+          ),
+          sectionOptionSpacing,
+        ],
         MenuItemWidget(
           captionedTextWidget: CaptionedTextWidget(
             title: l10n.showLargeIcons,
@@ -148,7 +167,7 @@ class _AdvancedSectionWidgetState extends State<AdvancedSectionWidget> {
           ),
           sectionOptionSpacing,
         ],
-        if (PlatformUtil.isDesktop()) ...[
+        if (PlatformDetector.isDesktop()) ...[
           MenuItemWidget(
             captionedTextWidget: CaptionedTextWidget(
               title: l10n.minimizeToTrayOnClose,

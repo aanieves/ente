@@ -3,22 +3,47 @@ import CheckIcon from "@mui/icons-material/Check";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import ShareIcon from "@mui/icons-material/Share";
 import { Box, Button, IconButton, styled } from "@mui/material";
+import { FeedIcon } from "components/Collections/CollectionHeader";
+import { useIsTouchscreen } from "ente-base/components/utils/hooks";
+import type { PublicAlbumsCredentials } from "ente-base/http";
+import type { Collection } from "ente-media/collection";
 import { Notification } from "ente-new/photos/components/Notification";
+import { useJoinAlbum } from "hooks/useJoinAlbum";
 import { t } from "i18next";
 import { useState } from "react";
+import { getEnteURL } from "utils/public-album";
 
 interface TopNavButtonsProps {
     onAddPhotos?: () => void;
     downloadAllFiles: () => void;
     enableDownload?: boolean;
+    onShowFeed?: () => void;
+    publicCollection?: Collection;
+    accessToken?: string;
+    collectionKey?: string;
+    credentials?: React.RefObject<PublicAlbumsCredentials | undefined>;
 }
 
 export const TopNavButtons: React.FC<TopNavButtonsProps> = ({
     onAddPhotos,
     downloadAllFiles,
     enableDownload,
+    onShowFeed,
+    publicCollection,
+    accessToken,
+    collectionKey,
+    credentials,
 }) => {
     const [showCopiedMessage, setShowCopiedMessage] = useState(false);
+    const isTouchscreen = useIsTouchscreen();
+
+    const enableJoin = publicCollection?.publicURLs[0]?.enableJoin;
+    const { handleJoinAlbum } = useJoinAlbum({
+        publicCollection,
+        accessToken,
+        collectionKey,
+        credentials,
+    });
 
     const handleShare = () => {
         if (typeof window !== "undefined") {
@@ -28,18 +53,18 @@ export const TopNavButtons: React.FC<TopNavButtonsProps> = ({
         }
     };
 
-    const handleSignUp = () => {
-        if (typeof window !== "undefined") {
-            window.open("https://ente.io", "_blank", "noopener");
-        }
-    };
-
     return (
         <>
             <ButtonContainer>
                 <NavButton onClick={handleShare}>
                     <ShareIcon sx={{ fontSize: "20px" }} />
                 </NavButton>
+
+                {onShowFeed && (
+                    <NavButton onClick={onShowFeed}>
+                        <FeedIcon />
+                    </NavButton>
+                )}
 
                 {onAddPhotos && (
                     <NavButton onClick={onAddPhotos}>
@@ -55,8 +80,19 @@ export const TopNavButtons: React.FC<TopNavButtonsProps> = ({
                     </NavButton>
                 )}
 
-                <SignUpButton onClick={handleSignUp}>
-                    {t("sign_up")}
+                <SignUpButton
+                    onClick={
+                        enableJoin
+                            ? handleJoinAlbum
+                            : () =>
+                                  window.open(
+                                      getEnteURL(isTouchscreen),
+                                      "_blank",
+                                      "noopener",
+                                  )
+                    }
+                >
+                    {enableJoin ? t("join_album") : t("get_ente")}
                 </SignUpButton>
             </ButtonContainer>
 

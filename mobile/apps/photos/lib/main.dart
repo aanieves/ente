@@ -4,6 +4,8 @@ import 'dart:io';
 import "package:adaptive_theme/adaptive_theme.dart";
 import "package:computer/computer.dart";
 import 'package:ente_crypto/ente_crypto.dart';
+import "package:ente_pure_utils/ente_pure_utils.dart";
+import "package:ffmpeg_kit_flutter/ffmpeg_kit_config.dart";
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,19 +25,18 @@ import 'package:photos/core/errors.dart';
 import 'package:photos/core/network/network.dart';
 import "package:photos/db/ml/db.dart";
 import 'package:photos/ente_theme_data.dart';
-import "package:photos/extensions/stop_watch.dart";
 import "package:photos/l10n/l10n.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/account/user_service.dart";
 import 'package:photos/services/app_lifecycle_service.dart';
 import 'package:photos/services/collections_service.dart';
-import 'package:photos/services/faces_timeline/faces_timeline_service.dart';
 import 'package:photos/services/favorites_service.dart';
 import 'package:photos/services/home_widget_service.dart';
 import 'package:photos/services/local_file_update_service.dart';
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
 import 'package:photos/services/machine_learning/ml_service.dart';
 import 'package:photos/services/machine_learning/semantic_search/semantic_search_service.dart';
+import 'package:photos/services/memory_lane/memory_lane_service.dart';
 import "package:photos/services/notification_service.dart";
 import 'package:photos/services/push_service.dart';
 import 'package:photos/services/search_service.dart';
@@ -68,8 +69,9 @@ bool _stopHearBeat = false;
 
 void main() async {
   debugRepaintRainbowEnabled = false;
-  await RustLib.init();
+  await EntePhotosRust.init();
   WidgetsFlutterBinding.ensureInitialized();
+  FFmpegKitConfig.init().ignore();
   await rive.RiveNative.init();
   MediaKit.ensureInitialized();
 
@@ -195,6 +197,7 @@ Future<void> _runMinimally(String taskId, TimeLogger tlog) async {
     // Misc Services
     await UserService.instance.init();
     NotificationService.instance.init(prefs);
+    await NotificationService.instance.initializeForBackground();
 
     // Begin Execution
     // only runs for android
@@ -245,6 +248,7 @@ Future<void> _init(bool isBackground, {String via = ''}) async {
     _logger.info("_logFGHeartBeatInfo done $tlog");
     unawaited(_scheduleHeartBeat(preferences, isBackground));
     NotificationService.instance.init(preferences);
+    await NotificationService.instance.initializeForBackground();
     AppLifecycleService.instance.init(preferences);
     if (isBackground) {
       AppLifecycleService.instance.onAppInBackground('init via: $via $tlog');
@@ -300,9 +304,9 @@ Future<void> _init(bool isBackground, {String via = ''}) async {
     await SyncService.instance.init(preferences);
     _logger.info("SyncService init done $tlog");
 
-    _logger.info("ActivityService init $tlog");
-    await activityService.init();
-    _logger.info("ActivityService init done $tlog");
+    _logger.info("RitualsService init $tlog");
+    await ritualsService.init();
+    _logger.info("RitualsService init done $tlog");
 
     if (!isBackground) {
       await _scheduleFGHomeWidgetSync();
@@ -319,17 +323,16 @@ Future<void> _init(bool isBackground, {String via = ''}) async {
     unawaited(SemanticSearchService.instance.init());
     unawaited(MLService.instance.init());
     await PersonService.init(entityService, MLDataDB.instance, preferences);
-    await FacesTimelineService.instance.init();
+    await MemoryLaneService.instance.init();
     if (flagService.facesTimeline) {
-      FacesTimelineService.instance
+      MemoryLaneService.instance
           .queueFullRecompute(trigger: "startup")
           .ignore();
     } else {
-      _logger.info("Faces timeline disabled via feature flag");
+      _logger.info("Memory Lane disabled via feature flag");
     }
     EnteWakeLockService.instance.init(preferences);
     wrappedService.scheduleInitialLoad();
-    await localSettings.initSwipeToSelectDefault();
     logLocalSettings();
     initComplete = true;
     _stopHearBeat = true;
@@ -350,7 +353,6 @@ void logLocalSettings() {
     'Gallery grid size': localSettings.getPhotoGridSize(),
     'Video streaming enabled':
         VideoPreviewService.instance.isVideoStreamingEnabled,
-    'Swipe to select enabled': localSettings.isSwipeToSelectEnabled,
   };
 
   final formattedSettings =

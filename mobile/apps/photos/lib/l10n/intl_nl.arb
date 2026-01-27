@@ -296,7 +296,6 @@
   "failedToApplyCode": "Code toepassen mislukt",
   "enterReferralCode": "Voer verwijzingscode in",
   "codeAppliedPageTitle": "Code toegepast",
-  "changeYourReferralCode": "Wijzig uw verwijzingscode",
   "change": "Wijzigen",
   "unavailableReferralCode": "Deze code is helaas niet beschikbaar.",
   "codeChangeLimitReached": "Sorry, u heeft de limiet van het aantal codewijzigingen bereikt.",
@@ -314,11 +313,9 @@
   "claimFreeStorage": "Claim gratis opslag",
   "inviteYourFriends": "Vrienden uitnodigen",
   "failedToFetchReferralDetails": "Kan geen verwijzingsgegevens ophalen. Probeer het later nog eens.",
-  "referralStep1": "1. Geef deze code aan je vrienden",
   "referralStep2": "2. Ze registreren voor een betaald plan",
   "referralStep3": "Jullie krijgen allebei {storageInGB} GB* gratis",
   "referralsAreCurrentlyPaused": "Verwijzingen zijn momenteel gepauzeerd",
-  "youCanAtMaxDoubleYourStorage": "* Je kunt maximaal je opslag verdubbelen",
   "claimedStorageSoFar": "{isFamilyMember, select, true {Jouw familie heeft {storageAmountInGb} GB geclaimd tot nu toe} false {Je hebt {storageAmountInGb} GB geclaimd tot nu toe} other {Je hebt {storageAmountInGb} GB geclaimd tot nu toe!}}",
   "@claimedStorageSoFar": {
     "placeholders": {
@@ -345,7 +342,6 @@
   "removeFromAlbumTitle": "Uit album verwijderen?",
   "removeFromAlbum": "Verwijder uit album",
   "itemsWillBeRemovedFromAlbum": "Geselecteerde items zullen worden verwijderd uit dit album",
-  "removeShareItemsWarning": "Sommige van de items die je verwijdert zijn door andere mensen toegevoegd, en je verliest de toegang daartoe",
   "addingToFavorites": "Toevoegen aan favorieten...",
   "removingFromFavorites": "Verwijderen uit favorieten...",
   "sorryCouldNotAddToFavorites": "Sorry, kon niet aan favorieten worden toegevoegd!",
@@ -1117,7 +1113,6 @@
     "description": "Example: 1.2 GB of 2 GB used or 100 GB or 2TB used"
   },
   "availableStorageSpace": "{freeAmount} {storageUnit} vrij",
-  "appVersion": "Versie: {versionValue}",
   "verifyIDLabel": "Verifiëren",
   "fileInfoAddDescHint": "Voeg een beschrijving toe...",
   "editLocationTagTitle": "Locatie bewerken",
@@ -1932,7 +1927,6 @@
   "hoorayyyy": "Hoeraaaa!",
   "nothingToTidyUpHere": "Niks op te schonen hier",
   "deletingDash": "Verwijderen - ",
-  "cLTitle3": "Nieuwe herinneringen",
   "closeBy": "Nauw verwant",
   "@closeBy": {
     "description": "Appears in the similar images page, to indicate that the images are close in terms of appearance"
@@ -1959,5 +1953,11 @@
   "streetFood": "Street food bites",
   "riverCruises": "Uitzichten vanaf de cruise",
   "playfulKids": "Spelende kinderen",
-  "coastalCliffs": "Kliffen bij de zee"
+  "coastalCliffs": "Kliffen bij de zee",
+  "cLTitle1": "Ontwerpwijzigingen",
+  "cLDesc1": "Het instellingenscherm en de zoekresultatenpagina zijn opnieuw ontworpen. De zoekbalk is naar boven verplaatst.",
+  "cLTitle2": "Verbeteringen",
+  "cLDesc2": "Knijpen om te zoomen op video. Sneller laden van zoektab. Beheerders en albumeigenaren kunnen reacties verwijderen. Voorvertoning voor niet-ondersteunde formaten. Zoeken binnen ontdekken, locatie, personen en bestandstype. Aangepaste sortering op personenpagina. Een betere workflow voor het samenvoegen van personen. Bekijk alle genegeerde personen. Consistente contactsortering.",
+  "cLTitle3": "Bugfixes",
+  "cLDesc3": "Muziek pauzeerde niet meer bij het openen van de app. Veeg-om-te-selecteren op Samsung S-apparaten opgelost. Framerate-probleem op info-blad opgelost. Galerijproblemen op tablets en in landschapsmodus opgelost. Ongecategoriseerde pagina die niet bijwerkte na verplaatsingen opgelost."
 }

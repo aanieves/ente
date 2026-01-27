@@ -55,6 +55,10 @@
       "title": "Amazon"
     },
     {
+      "title": "Amica",
+      "slug": "amica"
+    },
+    {
       "title": "Amtrak",
       "slug": "amtrak"
     },
@@ -160,9 +164,10 @@
       "title": "Belo"
     },
     {
-      "title": "bestbuy",
+      "title": "Best Buy",
+      "slug": "bestbuy",
       "altNames": [
-        "Best Buy",
+        "BestBuy",
         "bestbuy.com"
       ]
     },
@@ -283,6 +288,9 @@
       ]
     },
     {
+      "title": "btcturk"
+    },
+    {
       "title": "Bugzilla"
     },
     {
@@ -305,6 +313,10 @@
     {
       "title": "Caltrain",
       "slug": "caltrain"
+    },
+    {
+      "title": "Canada Life",
+      "slug": "canada_life"
     },
     {
       "title": "Canva"
@@ -413,6 +425,10 @@
         "Colorado PEAK",
         "myColorado"
       ]
+    },
+    {
+      "title": "Computershare",
+      "slug": "computershare"
     },
     {
       "title": "ConfigCat"
@@ -541,6 +557,11 @@
         "Dunkin",
         "Dunkin Donuts"
       ]
+    },
+    {
+      "title": "Dupe",
+      "slug": "dupe",
+      "hex": "000000"
     },
     {
       "title": "eBay"
@@ -746,6 +767,9 @@
       "title": "Gusto"
     },
     {
+      "title": "guns.lol"
+    },
+    {
       "title": "Habbo"
     },
     {
@@ -937,6 +961,13 @@
       ]
     },
     {
+      "title": "Laneros",
+      "slug": "laneros",
+      "altNames": [
+        "laneros.com"
+      ]
+    },
+    {
       "title": "LaunchDarkly",
       "hex": "858585"
     },
@@ -1032,6 +1063,10 @@
         "thebrainbin",
         "gehirneimer"
       ]
+    },
+    {
+      "title": "Medeo",
+      "slug": "medeo"
     },
     {
       "title": "Memed"
@@ -1443,6 +1478,10 @@
       "hex": "488aec"
     },
     {
+      "title": "RedFlagDeals",
+      "slug": "redflagdeals"
+    },
+    {
       "title": "RedotPay",
       "altNames": [
         "redotpay",
@@ -1741,6 +1780,9 @@
       ]
     },
     {
+      "title": "TorBox"
+    },
+    {
       "title": "TorGuard"
     },
     {
@@ -1806,11 +1848,16 @@
       ]
     },
     {
-      "title": "Ubisoft"
+      "title": "Ubisoft",
+      "hex":"000000"
     },
     {
       "title": "Ubuntu One",
       "slug": "ubuntu_one"
+    },
+    {
+      "title": "UCF",
+      "slug": "ucf"
     },
     {
       "title": "unitedhealthgroup",
@@ -1831,6 +1878,10 @@
     },
     {
       "title": "Upstox"
+    },
+    {
+      "title": "US Army",
+      "slug": "us_army"
     },
     {
       "title": "US Mobile",
@@ -2097,8 +2148,21 @@
       "slug": "netim"
     },
     {
+      "title": "nexo"
+    },
+    {
       "title": "Wordfence",
       "slug": "wordfence"
+    },
+    {
+      "title": "Hytale",
+      "slug": "hytale"
+    },
+    {
+      "title": "Manage My Health",
+      "name": "Manage My Health",
+      "slug": "managemyhealth",
+      "altNames": ["managemyhealth", "Manage My Health NZ"]
     }
   ]
 }

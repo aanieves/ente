@@ -278,7 +278,6 @@
   "failedToApplyCode": "Kunne ikke bruke koden",
   "enterReferralCode": "Angi vervekode",
   "codeAppliedPageTitle": "Kode brukt",
-  "changeYourReferralCode": "Endre din vervekode",
   "change": "Endre",
   "unavailableReferralCode": "Beklager, denne koden er utilgjengelig.",
   "codeChangeLimitReached": "Beklager, du har nådd grensen for kodeendringer.",
@@ -296,11 +295,9 @@
   "claimFreeStorage": "Få gratis lagring",
   "inviteYourFriends": "Inviter vennene dine",
   "failedToFetchReferralDetails": "Kan ikke hente vervedetaljer. Prøv igjen senere.",
-  "referralStep1": "1. Gi denne koden til vennene dine",
   "referralStep2": "De registrerer seg for en betalt plan",
   "referralStep3": "3. Begge dere får {storageInGB} GB* gratis",
   "referralsAreCurrentlyPaused": "Vervinger er for øyeblikket satt på pause",
-  "youCanAtMaxDoubleYourStorage": "* Du kan maksimalt doble lagringsplassen din",
   "claimedStorageSoFar": "{isFamilyMember, select, true {Familien din har gjort krav på {storageAmountInGb} GB så langt} false {Du har gjort krav på {storageAmountInGb} GB så langt} other {Du har gjort krav på {storageAmountInGb} GB så langt!}}\n",
   "@claimedStorageSoFar": {
     "placeholders": {
@@ -327,7 +324,6 @@
   "removeFromAlbumTitle": "Fjern fra album?",
   "removeFromAlbum": "Fjern fra album",
   "itemsWillBeRemovedFromAlbum": "Valgte elementer vil bli fjernet fra dette albumet",
-  "removeShareItemsWarning": "Noen av elementene du fjerner ble lagt til av andre personer, og du vil miste tilgang til dem",
   "addingToFavorites": "Legger til i favoritter...",
   "removingFromFavorites": "Fjerner fra favoritter...",
   "sorryCouldNotAddToFavorites": "Beklager, kan ikke legge til i favoritter!",
@@ -1099,7 +1095,6 @@
     "description": "Example: 1.2 GB of 2 GB used or 100 GB or 2TB used"
   },
   "availableStorageSpace": "{freeAmount} {storageUnit} ledig",
-  "appVersion": "Versjon: {versionValue}",
   "verifyIDLabel": "Bekreft",
   "fileInfoAddDescHint": "Legg til en beskrivelse...",
   "editLocationTagTitle": "Rediger plassering",
@@ -1732,5 +1727,11 @@
   "albumsWidgetDesc": "Velg albumene du ønsker å se på din hjemskjerm.",
   "memoriesWidgetDesc": "Velg typen minner du ønsker å se på din hjemskjerm.",
   "smartMemories": "Smarte minner",
-  "pastYearsMemories": "Tidligere års minner"
+  "pastYearsMemories": "Tidligere års minner",
+  "cLTitle1": "Designendringer",
+  "cLDesc1": "Innstillingsskjermen og søkeresultatsiden har blitt redesignet. Søkefeltet er flyttet til toppen.",
+  "cLTitle2": "Forbedringer",
+  "cLDesc2": "Knip for å zoome på video. Raskere lasting av søkefanen. Administratorer og albumeiere kan slette kommentarer. Forhåndsvisning for formater som ikke støttes. Søk i oppdagelse, sted, personer og filtype. Tilpasset sortering på personsiden. En bedre flyt for sammenslåing av personer. Vis alle ignorerte personer. Konsekvent kontaktsortering.",
+  "cLTitle3": "Feilrettinger",
+  "cLDesc3": "Fikset at musikk pauset ved appåpning. Fikset sveip-for-å-velge på Samsung S-enheter. Fikset bildefrekvens-problem på infobladet. Fikset galleriproblemer på nettbrett og i liggende modus. Fikset ukategorisert side som ikke oppdaterte etter flytting."
 }

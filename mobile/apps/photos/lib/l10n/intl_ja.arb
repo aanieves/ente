@@ -277,7 +277,6 @@
   "failedToApplyCode": "コードを適用できませんでした",
   "enterReferralCode": "紹介コードを入力してください",
   "codeAppliedPageTitle": "コードが適用されました。",
-  "changeYourReferralCode": "自分自身の紹介コードを変更する",
   "change": "変更",
   "unavailableReferralCode": "このコードは利用できません",
   "codeChangeLimitReached": "コード変更の回数上限に達しました。",
@@ -295,11 +294,9 @@
   "claimFreeStorage": "無料のストレージを受け取る",
   "inviteYourFriends": "友達を招待",
   "failedToFetchReferralDetails": "紹介の詳細を取得できません。後でもう一度お試しください。",
-  "referralStep1": "1. このコードを友達に贈りましょう",
   "referralStep2": "2. 友達が有料プランに登録",
   "referralStep3": "3. お二人とも {storageInGB} GB*を無料で手に入ります。",
   "referralsAreCurrentlyPaused": "リフェラルは現在一時停止しています",
-  "youCanAtMaxDoubleYourStorage": "* 最大2倍のストレージまで",
   "claimedStorageSoFar": "{isFamilyMember, select, true {家族は {storageAmountInGb} GB 受け取っています} false {あなたは {storageAmountInGb} GB 受け取っています} other {あなたは {storageAmountInGb} GB受け取っています}}",
   "@claimedStorageSoFar": {
     "placeholders": {
@@ -326,7 +323,6 @@
   "removeFromAlbumTitle": "アルバムから削除しますか？",
   "removeFromAlbum": "アルバムから削除",
   "itemsWillBeRemovedFromAlbum": "選択したアイテムはこのアルバムから削除されます",
-  "removeShareItemsWarning": "削除したアイテムのいくつかは他の人によって追加されました。あなたはそれらへのアクセスを失います",
   "addingToFavorites": "お気に入りに追加しています...",
   "removingFromFavorites": "お気に入りから削除しています...",
   "sorryCouldNotAddToFavorites": "お気に入りに追加できませんでした。",
@@ -1060,7 +1056,6 @@
     "description": "Example: 1.2 GB of 2 GB used or 100 GB or 2TB used"
   },
   "availableStorageSpace": "{freeAmount} {storageUnit} 無料",
-  "appVersion": "バージョン: {versionValue}",
   "verifyIDLabel": "確認",
   "fileInfoAddDescHint": "説明を追加...",
   "editLocationTagTitle": "位置情報を編集",
@@ -1661,5 +1656,11 @@
   "moon": "月明かりの中",
   "onTheRoad": "再び道で",
   "food": "料理を楽しむ",
-  "pets": "毛むくじゃらな仲間たち"
+  "pets": "毛むくじゃらな仲間たち",
+  "cLTitle1": "デザインの変更",
+  "cLDesc1": "設定画面と検索結果ページが刷新されました。検索バーが上部に移動しました。",
+  "cLTitle2": "改善",
+  "cLDesc2": "動画でピンチズーム。検索タブの読み込みが高速化。管理者とアルバムオーナーがコメントを削除可能。サポートされていない形式のプレビュー。発見、場所、人物、ファイルタイプ内での検索。人物ページのカスタムソート。人物のマージフローの改善。すべての無視された人物を表示。一貫した連絡先のソート。",
+  "cLTitle3": "バグ修正",
+  "cLDesc3": "アプリ起動時に音楽が一時停止する問題を修正。Samsung Sデバイスでのスワイプ選択を修正。情報シートのフレームレート問題を修正。タブレットと横向きでのギャラリーの問題を修正。移動後に未分類ページが更新されない問題を修正。"
 }
